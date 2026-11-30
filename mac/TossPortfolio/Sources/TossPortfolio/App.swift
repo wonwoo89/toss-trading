@@ -68,6 +68,7 @@ final class Nav: ObservableObject {
 private let threeColumnBreakpoint: CGFloat = 1320
 private let twoColumnBreakpoint: CGFloat = 900
 private let sidebarWidth: CGFloat = 360   // 웹 320 — 글꼴 +2pt 에 맞춰 확대
+private let topBarHeight: CGFloat = 28     // 타이틀바 줄 높이
 private let orderColumnWidth: CGFloat = 410   // 웹 375 — 글꼴 +2pt 에 맞춰 확대
 
 struct RootView: View {
@@ -83,30 +84,27 @@ struct RootView: View {
             else { compact }
         }
         .background(Color(nsColor: .windowBackgroundColor))
+        // 숨김 타이틀바의 안전영역까지 콘텐츠를 올려, 상단 바가 신호등 버튼과 같은 줄에 오게 한다.
+        .ignoresSafeArea(.container, edges: .top)
         .task { ShortcutRouter.shared.install(order: order, portfolio: portfolio, chart: chart, nav: nav) }
     }
 
     private var chartCard: some View { Card(radius: 18, padding: 14) { ChartScreen(embedded: true) } }
 
-    private var accountHeader: some View {
-        HStack(spacing: 16) {
+    /// 상단 바 — 타이틀바 줄(신호등 버튼과 같은 높이)의 우측에 단축키·테마 버튼.
+    private var topBar: some View {
+        HStack(spacing: 14) {
             Spacer()
             ShortcutsHelpButton()
             ThemeMenu()
-            if let total = portfolio.totalAccountValue {
-                HStack(spacing: 6) {
-                    Text("총 계좌").font(.system(size: 12)).foregroundStyle(.secondary)
-                    Text(Fmt.usd(total)).font(.system(size: 14).weight(.semibold)).monospacedDigit()
-                }
-            }
         }
-        .padding(.horizontal, 16).frame(height: 38)
+        .padding(.horizontal, 16).frame(height: topBarHeight)
     }
 
     /// 넓은 창: [차트 | 주문폼(375) | 포트폴리오(320)] — 웹 데스크톱 3열과 동일한 순서.
     private var threeColumns: some View {
         VStack(spacing: 0) {
-            accountHeader
+            topBar
             HStack(alignment: .top, spacing: 16) {
                 chartCard
                 // 웹 주문 컬럼: 주문폼 위 + 호가 아래(드래그로 높이 조절)
@@ -120,7 +118,7 @@ struct RootView: View {
     /// 중간 폭: [차트 | 우측 패널(주문 ↔ 포트폴리오 전환)].
     private var twoColumns: some View {
         VStack(spacing: 0) {
-            accountHeader
+            topBar
             HStack(alignment: .top, spacing: 16) {
                 chartCard
                 VStack(spacing: 10) {
@@ -154,8 +152,10 @@ struct RootView: View {
             }
             .pickerStyle(.segmented).labelsHidden()
             .frame(width: 340)
-            .frame(maxWidth: .infinity).frame(height: 38)
-            .overlay(alignment: .trailing) { ThemeMenu().padding(.trailing, 14) }
+            .frame(maxWidth: .infinity).frame(height: topBarHeight)
+            .overlay(alignment: .trailing) {
+                HStack(spacing: 14) { ShortcutsHelpButton(); ThemeMenu() }.padding(.trailing, 14)
+            }
 
             switch nav.tab {
             case .portfolio: PortfolioView()
