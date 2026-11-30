@@ -202,7 +202,7 @@ enum CandleAggregator {
 // MARK: - Fetch (server/routes/market.ts + fetch-source-candles.ts 포팅)
 
 extension TossClient {
-    private func fetchSource(symbol: String, interval: String, count: Int, before: String?) async throws
+    private func fetchSource(symbol: String, interval: String, count: Int, before: String?, timeout: TimeInterval) async throws
         -> (candles: [RawCandle], nextBefore: String?)
     {
         var collected: [RawCandle] = []
@@ -216,7 +216,7 @@ extension TossClient {
             let pageCount = min(maxPer, count - collected.count)
             var q = ["symbol": symbol, "interval": interval, "count": String(pageCount), "adjusted": "true"]
             if let cursor { q["before"] = cursor }
-            let data = try await request(path: "api/v1/candles", query: q, account: false)
+            let data = try await request(path: "api/v1/candles", query: q, account: false, timeout: timeout)
             let res = try JSONDecoder().decode(Envelope<CandlePageRaw>.self, from: data).result
             nextBefore = res.nextBefore
             if res.candles.isEmpty { break }
@@ -228,12 +228,12 @@ extension TossClient {
         return (collected, nextBefore)
     }
 
-    func fetchCandles(symbol: String, interval: CandleInterval, count: Int, before: String? = nil) async throws
+    func fetchCandles(symbol: String, interval: CandleInterval, count: Int, before: String? = nil, timeout: TimeInterval = 30) async throws
         -> (candles: [Candle], nextBefore: String?)
     {
         let sym = symbol.uppercased()
         let src = try await fetchSource(symbol: sym, interval: interval.sourceInterval,
-                                        count: interval.requiredSourceCount(count), before: before)
+                                        count: interval.requiredSourceCount(count), before: before, timeout: timeout)
         var candles = CandleAggregator.aggregate(CandleAggregator.toSrc(src.candles), interval: interval)
         candles = Array(candles.suffix(count)).filter { $0.o > 0 && $0.c > 0 }
         var next = src.nextBefore

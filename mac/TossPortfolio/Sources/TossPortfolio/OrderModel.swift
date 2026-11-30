@@ -93,8 +93,33 @@ final class OrderModel: ObservableObject {
         Task { await refreshAll() }
     }
 
+    // 시작/중지는 참조 카운트 — 레이아웃 전환 중 appear/disappear 순서가 뒤바뀌어도 폴링이 꺼지지 않게.
+    private var pollRefs = 0
+    private var kickObserver: NSObjectProtocol?
+
     func start() {
-        guard pollTask == nil else { return }
+        pollRefs += 1
+        if kickObserver == nil {
+            kickObserver = NotificationCenter.default.addObserver(forName: PollKick.name, object: nil, queue: .main) { [weak self] _ in
+                Task { @MainActor in self?.restart() }
+            }
+        }
+        launch()
+    }
+
+    func stop() {
+        pollRefs = max(0, pollRefs - 1)
+        if pollRefs == 0 { pollTask?.cancel(); pollTask = nil }
+    }
+
+    private func restart() {
+        guard pollRefs > 0 else { return }
+        pollTask?.cancel(); pollTask = nil
+        launch()
+    }
+
+    private func launch() {
+        guard pollTask == nil, pollRefs > 0 else { return }
         // 현재가는 웹 시세 폴링(500ms)과 동일하게, 매도 가능 수량은 TRADE_POLL_MS(15초)마다.
         pollTask = Task { [weak self] in
             var tick = 0
@@ -106,7 +131,6 @@ final class OrderModel: ObservableObject {
             }
         }
     }
-    func stop() { pollTask?.cancel(); pollTask = nil }
 
     func refreshAll() async {
         await refreshQuote()

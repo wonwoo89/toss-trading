@@ -100,6 +100,7 @@ final class ChartStore: ObservableObject {
             guard gen == generation else { return }
             candles = r.candles
             nextBefore = r.nextBefore
+            lastUpdate = Date(); pollError = nil
             if r.candles.isEmpty { errorMessage = "\(sym) 캔들 데이터가 없습니다." }
         } catch {
             guard gen == generation else { return }
@@ -134,28 +135,63 @@ final class ChartStore: ObservableObject {
 
     // MARK: Live polling
 
+    // 시작/중지는 참조 카운트로 — 레이아웃 전환 중 '새 화면 appear → 옛 화면 disappear' 순서가 되어도 폴링이 꺼지지 않게 한다.
+    private var pollRefs = 0
+    private var kickObserver: NSObjectProtocol?
+
     func startPolling() {
-        guard pollTask == nil else { return }
+        pollRefs += 1
+        if kickObserver == nil {
+            kickObserver = NotificationCenter.default.addObserver(forName: PollKick.name, object: nil, queue: .main) { [weak self] _ in
+                Task { @MainActor in self?.restartPolling() }
+            }
+        }
+        launchPollTask()
+    }
+
+    func stopPolling() {
+        pollRefs = max(0, pollRefs - 1)
+        if pollRefs == 0 { pollTask?.cancel(); pollTask = nil }
+    }
+
+    /// 활성화/잠자기 해제 시: 멈춰 있을 수 있는 체인을 끊고 다시 시작.
+    private func restartPolling() {
+        guard pollRefs > 0 else { return }
+        pollTask?.cancel(); pollTask = nil
+        launchPollTask()
+    }
+
+    private func launchPollTask() {
+        guard pollTask == nil, pollRefs > 0 else { return }
         pollTask = Task { [weak self] in
             while !Task.isCancelled {
-                let secs = self?.interval.pollSeconds ?? 5
+                let secs = self?.interval.pollSeconds ?? 0.5
                 try? await Task.sleep(nanoseconds: UInt64(secs * 1_000_000_000))
                 await self?.pollLatest()
             }
         }
     }
 
-    func stopPolling() { pollTask?.cancel(); pollTask = nil }
-
     /// 주문 직후 등 즉시 최신 봉 반영.
     func refreshNow() async { await pollLatest() }
+
+    /// 마지막으로 서버에서 최신 봉을 받은 시각 / 직전 폴링 실패 사유 — 화면에 지연·실패를 드러내는 데 쓴다.
+    @Published private(set) var lastUpdate: Date?
+    @Published private(set) var pollError: String?
 
     private func pollLatest() async {
         guard let client, !symbol.isEmpty, !isLoading else { return }
         let gen = generation
         let sym = symbol, iv = interval
-        guard let r = try? await client.fetchCandles(symbol: sym, interval: iv, count: 3), gen == generation else { return }
-        candles = Self.merge(candles, r.candles)
+        do {
+            let r = try await client.fetchCandles(symbol: sym, interval: iv, count: 3, timeout: TossClient.pollTimeout)
+            guard gen == generation else { return }
+            candles = Self.merge(candles, r.candles)
+            lastUpdate = Date(); pollError = nil
+        } catch {
+            guard gen == generation else { return }
+            pollError = error.localizedDescription   // 조용히 삼키지 않는다 — 헤더에 표시
+        }
     }
 
     // MARK: Viewport

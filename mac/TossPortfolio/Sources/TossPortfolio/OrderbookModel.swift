@@ -25,9 +25,34 @@ final class OrderbookModel: ObservableObject {
         if !sym.isEmpty { Task { await refresh() } }
     }
 
+    // 시작/중지는 참조 카운트 — 레이아웃 전환 중 appear/disappear 순서가 뒤바뀌어도 폴링이 꺼지지 않게.
+    private var pollRefs = 0
+    private var kickObserver: NSObjectProtocol?
+
     /// 웹 MARKET_POLL_MS(500ms)와 동일 — 호가·체결 각 1콜씩 초당 4콜로 MARKET_DATA(10 TPS) 한도 안.
     func start() {
-        guard pollTask == nil else { return }
+        pollRefs += 1
+        if kickObserver == nil {
+            kickObserver = NotificationCenter.default.addObserver(forName: PollKick.name, object: nil, queue: .main) { [weak self] _ in
+                Task { @MainActor in self?.restart() }
+            }
+        }
+        launch()
+    }
+
+    func stop() {
+        pollRefs = max(0, pollRefs - 1)
+        if pollRefs == 0 { pollTask?.cancel(); pollTask = nil }
+    }
+
+    private func restart() {
+        guard pollRefs > 0 else { return }
+        pollTask?.cancel(); pollTask = nil
+        launch()
+    }
+
+    private func launch() {
+        guard pollTask == nil, pollRefs > 0 else { return }
         pollTask = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 500_000_000)
@@ -35,7 +60,6 @@ final class OrderbookModel: ObservableObject {
             }
         }
     }
-    func stop() { pollTask?.cancel(); pollTask = nil }
 
     func refresh() async {
         guard let client, !symbol.isEmpty else { return }

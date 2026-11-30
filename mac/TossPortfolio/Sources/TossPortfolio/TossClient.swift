@@ -93,7 +93,8 @@ actor TossClient {
         query: [String: String] = [:],
         body: Data? = nil,
         account: Bool = true,      // 시세 API 는 계좌 헤더가 필요 없다
-        retryServerErrors: Bool = true   // 주문 생성은 5xx 재시도 안 함(접수 여부 불명확 → 중복 위험)
+        retryServerErrors: Bool = true,  // 주문 생성은 5xx 재시도 안 함(접수 여부 불명확 → 중복 위험)
+        timeout: TimeInterval = 30       // 폴링은 짧게(8초) — 요청 하나가 걸려도 폴링 체인이 오래 멈추지 않게
     ) async throws -> Data {
         var comps = URLComponents(url: base.appendingPathComponent(path), resolvingAgainstBaseURL: false)!
         if !query.isEmpty { comps.queryItems = query.sorted { $0.key < $1.key }.map { .init(name: $0.key, value: $0.value) } }
@@ -109,6 +110,7 @@ actor TossClient {
 
             var req = URLRequest(url: url)
             req.httpMethod = method
+            req.timeoutInterval = timeout
             req.setValue("Bearer \(tok)", forHTTPHeaderField: "Authorization")
             req.setValue("application/json", forHTTPHeaderField: "Accept")
             if account, let seq = accountSeq { req.setValue(seq, forHTTPHeaderField: "X-Tossinvest-Account") }
@@ -153,19 +155,21 @@ actor TossClient {
         accountSeq = String(Int(first))
     }
 
+    static let pollTimeout: TimeInterval = 8
+
     func holdings() async throws -> [HoldingRaw] {
         try await ensureAccount()
-        let data = try await request(path: "api/v1/holdings")
+        let data = try await request(path: "api/v1/holdings", timeout: Self.pollTimeout)
         return try JSONDecoder().decode(Envelope<HoldingsRaw>.self, from: data).result.items
     }
 
     func buyingPower() async throws -> Double? {
-        let data = try await request(path: "api/v1/buying-power", query: ["currency": "USD"])
+        let data = try await request(path: "api/v1/buying-power", query: ["currency": "USD"], timeout: Self.pollTimeout)
         return try JSONDecoder().decode(Envelope<BuyingPowerRaw>.self, from: data).result.cashBuyingPower?.value
     }
 
     func openOrders() async throws -> [OrderRaw] {
-        let data = try await request(path: "api/v1/orders", query: ["status": "OPEN"])
+        let data = try await request(path: "api/v1/orders", query: ["status": "OPEN"], timeout: Self.pollTimeout)
         return try JSONDecoder().decode(Envelope<OrdersPageRaw>.self, from: data).result.orders
     }
 
@@ -198,7 +202,7 @@ actor TossClient {
 
     func lastPrice(symbol: String) async throws -> Double? {
         struct P: Decodable { let symbol: String?; let lastPrice: FlexNumber? }
-        let data = try await request(path: "api/v1/prices", query: ["symbols": symbol.uppercased()], account: false)
+        let data = try await request(path: "api/v1/prices", query: ["symbols": symbol.uppercased()], account: false, timeout: Self.pollTimeout)
         let list = try JSONDecoder().decode(Envelope<[P]>.self, from: data).result
         return list.first?.lastPrice?.value
     }
@@ -246,7 +250,7 @@ actor TossClient {
     func orderbook(symbol: String) async throws -> (bids: [BookLevel], asks: [BookLevel], currency: String?) {
         struct E: Decodable { let price: FlexNumber?; let volume: FlexNumber? }
         struct R: Decodable { let bids: [E]?; let asks: [E]?; let currency: String? }
-        let data = try await request(path: "api/v1/orderbook", query: ["symbol": symbol.uppercased()], account: false)
+        let data = try await request(path: "api/v1/orderbook", query: ["symbol": symbol.uppercased()], account: false, timeout: Self.pollTimeout)
         let r = try JSONDecoder().decode(Envelope<R>.self, from: data).result
         func map(_ l: [E]?) -> [BookLevel] { (l ?? []).map { BookLevel(price: $0.price?.value ?? 0, quantity: $0.volume?.value ?? 0) } }
         return (map(r.bids), map(r.asks), r.currency)
@@ -254,7 +258,7 @@ actor TossClient {
 
     func trades(symbol: String, count: Int = 30) async throws -> [TradeTick] {
         struct T: Decodable { let price: FlexNumber?; let volume: FlexNumber?; let timestamp: String? }
-        let data = try await request(path: "api/v1/trades", query: ["symbol": symbol.uppercased(), "count": String(count)], account: false)
+        let data = try await request(path: "api/v1/trades", query: ["symbol": symbol.uppercased(), "count": String(count)], account: false, timeout: Self.pollTimeout)
         return try JSONDecoder().decode(Envelope<[T]>.self, from: data).result.map {
             TradeTick(price: $0.price?.value ?? 0, quantity: $0.volume?.value ?? 0,
                       t: $0.timestamp.flatMap(CandleTime.parse) ?? 0)
