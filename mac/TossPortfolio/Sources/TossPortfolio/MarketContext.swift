@@ -125,7 +125,9 @@ final class MarketContextModel: ObservableObject {
 
     init() { if case .success(let c) = TossClient.shared { client = c } }
 
+    private var pollRefs = 0
     func start() {
+        pollRefs += 1
         guard pollTask == nil else { return }
         pollTask = Task { [weak self] in
             while !Task.isCancelled {
@@ -134,7 +136,10 @@ final class MarketContextModel: ObservableObject {
             }
         }
     }
-    func stop() { pollTask?.cancel(); pollTask = nil }
+    func stop() {
+        pollRefs = max(0, pollRefs - 1)
+        if pollRefs == 0 { pollTask?.cancel(); pollTask = nil }
+    }
 
     private func loadCalendar() async {
         guard let client else { return }

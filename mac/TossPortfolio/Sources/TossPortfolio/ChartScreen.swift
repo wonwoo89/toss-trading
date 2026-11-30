@@ -51,8 +51,7 @@ struct ChartScreen: View {
                             .font(.system(size: 14).monospacedDigit()).foregroundStyle(Palette.pl(diff))
                     }
                     Spacer()
-                    Text("\(chart.interval.label)봉 · \(String(format: "%g", chart.interval.pollSeconds))초마다 갱신")
-                        .font(.system(size: 12)).foregroundStyle(.secondary)
+                    freshness
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -148,5 +147,19 @@ struct ChartOptionsView: View {
         }
         .toggleStyle(.checkbox)
         .padding(14).frame(width: 240)
+    }
+}
+
+extension ChartScreen {
+    /// 갱신 상태 — 정상이면 주기, 5초 이상 새 데이터가 없거나 폴링이 실패하면 주황색으로 지연·사유를 보여준다.
+    var freshness: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { tl in
+            let age = chart.lastUpdate.map { tl.date.timeIntervalSince($0) }
+            let stale = (age ?? 0) > 5 || chart.pollError != nil
+            Text("\(chart.interval.label)봉 · \(String(format: "%g", chart.interval.pollSeconds))초마다 갱신"
+                 + (stale ? (age.map { " · \(Int($0))초 전 데이터" } ?? "") : ""))
+                .font(.system(size: 12)).foregroundStyle(stale ? Color.orange : .secondary)
+                .help(chart.pollError.map { "갱신 실패: \($0)" } ?? "")
+        }
     }
 }
