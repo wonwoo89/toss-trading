@@ -78,7 +78,13 @@ struct ChartGeometry {
     let plotW: CGFloat, priceH: CGFloat, volTop: CGFloat, volH: CGFloat, barW: CGFloat
     let leftSlot: Double, rightEdge: Double
     let pMin: Double, pMax: Double, vMax: Double
-    let lo: Int, hi: Int   // 보이는 캔들 인덱스 범위
+    let lo: Int, hi: Int   // 그릴 캔들 인덱스 범위(양옆 1칸 여유 포함)
+
+    /// 화면에 실제로 보이는 캔들 구간(웹 visibleLogicalRange 의 ceil(from)…floor(to)). 최고/최저 마커·매물대 계산 기준.
+    var visibleIndexRange: ClosedRange<Int>? {
+        let from = max(0, Int(leftSlot.rounded(.up))), to = min(candles.count - 1, Int(rightEdge.rounded(.down)))
+        return from <= to ? from...to : nil
+    }
 
     @MainActor init(size: CGSize, store: ChartStore) {
         self.size = size
@@ -280,7 +286,9 @@ struct CandleChartView: View {
         }
 
         // 매물대 — 캔들 뒤(좌측)에 가격대별 누적 거래량 가로 바. 폭·투명도는 거래량 비중에 비례.
-        if let vp = store.vp {
+        // 현재 보이는 캔들만으로 계산 — 이동·확대를 따라간다(웹 scheduleHighLowMarkersUpdate)
+        if store.showVolumeProfile, let r = g.visibleIndexRange,
+           let vp = Indicators.volumeProfile(Array(candles[r]), bins: store.vpBins) {
             let maxW = plotW * 0.5
             for b in vp.bins {
                 let total = b.up + b.down
@@ -455,9 +463,8 @@ struct CandleChartView: View {
 
     private func drawHighLowMarkers(_ ctx: GraphicsContext, _ g: ChartGeometry, up: Color, down: Color) {
         let candles = g.candles
-        let from = max(0, Int(g.leftSlot.rounded(.up)))
-        let to = min(candles.count - 1, Int(g.rightEdge.rounded(.down)))
-        guard from <= to, to - from >= 1, let current = candles.last?.c else { return }
+        guard let r = g.visibleIndexRange, r.count >= 2, let current = candles.last?.c else { return }
+        let from = r.lowerBound, to = r.upperBound
 
         var hiI = from, loI = from
         for k in from...to {

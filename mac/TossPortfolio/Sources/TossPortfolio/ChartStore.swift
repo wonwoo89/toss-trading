@@ -37,7 +37,6 @@ final class ChartStore: ObservableObject {
     @Published private(set) var displayCandles: [Candle] = []
     @Published private(set) var bb: [BBPoint] = []
     @Published private(set) var st: [STPoint] = []
-    @Published private(set) var vp: VolumeProfile?
 
     private static func bool(_ key: String, _ def: Bool) -> Bool { UserDefaults.standard.object(forKey: key) as? Bool ?? def }
     private func persist(_ key: String, _ v: Bool) { UserDefaults.standard.set(v, forKey: key) }
@@ -49,7 +48,6 @@ final class ChartStore: ObservableObject {
         keepViewportAnchored(previousLastTime: oldLastT)
         bb = showBollinger ? Indicators.bollinger(candles) : []
         st = showSupertrend ? Indicators.supertrend(candles) : []
-        vp = showVolumeProfile ? Indicators.volumeProfile(candles, bins: vpBins) : nil
     }
 
     func commitStroke(_ s: DrawStroke) { strokes.append(s); DrawingStore.save(symbol, strokes) }
