@@ -216,14 +216,29 @@ final class ChartStore: ObservableObject {
         return v.rightMargin >= -(Double(displayCandles.count) + 120) && v.rightMargin <= v.visibleBars * 2
     }
 
-    /// 데이터가 정해진 뒤 한 번 호출 — 저장된 보기 상태가 있으면 복원, 없으면 기본값.
+    /// 실시간 근처 판정 — 마지막 봉이 오른쪽 경계 근처(여백 -2 ~ 화면의 50%)에 있을 때 (웹 isNearRealtimeViewport).
+    static func isNearRealtime(rightMargin: Double, visibleBars: Double) -> Bool {
+        rightMargin >= -2 && rightMargin <= visibleBars * Self.rightMarginFraction * 1.5
+    }
+    /// 실시간 뷰의 오른쪽 여백 비율(웹 RIGHT_MARGIN_FRACTION = 1/3).
+    static let rightMarginFraction = 1.0 / 3.0
+
+    /// 데이터가 정해진 뒤 한 번 호출.
+    /// - 저장된 보기 상태가 있으면 복원(실시간 근처였다면 오른쪽 여백은 1/3 로 다시 맞춘다).
+    /// - 없으면 불러온 봉 전체가 한 화면에 들어오게 맞추고(fit) 오른쪽에 화면 폭의 1/3 여백을 둔다.
     func applyInitialViewport() {
         let key = "\(symbol):\(interval.rawValue)"
         viewportKey = key
         var bars = 80.0, margin = 6.0
         if let d = UserDefaults.standard.data(forKey: viewportStorageKey(key)),
            let saved = try? JSONDecoder().decode(SavedViewport.self, from: d), isUsable(saved) {
-            bars = saved.visibleBars; margin = saved.rightMargin
+            bars = saved.visibleBars
+            margin = Self.isNearRealtime(rightMargin: saved.rightMargin, visibleBars: bars)
+                ? bars * Self.rightMarginFraction : saved.rightMargin
+        } else if displayCandles.count >= 2 {
+            // 봉 n개가 화면의 2/3 를 차지하고 오른쪽 1/3 이 여백이 되도록: 보이는 칸 = n × 1.5
+            bars = min(500, max(10, Double(displayCandles.count) * 1.5))
+            margin = bars * Self.rightMarginFraction
         }
         visibleBars = bars
         rightMargin = margin
