@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import AppKit
 
 @MainActor
 final class ChartStore: ObservableObject {
@@ -13,8 +14,8 @@ final class ChartStore: ObservableObject {
     @Published var errorMessage: String?
 
     // 뷰포트: 화면에 보이는 봉 수, 마지막 봉 오른쪽의 빈 칸 수(음수면 과거로 스크롤됨).
-    @Published var visibleBars: Double = 80
-    @Published var rightMargin: Double = 6
+    @Published var visibleBars: Double = 80 { didSet { scheduleViewportSave() } }
+    @Published var rightMargin: Double = 6 { didSet { scheduleViewportSave() } }
 
     // 표시 옵션(영속) — 웹 ChartOptionsMenu. 볼린저·매물대는 기본 표시, 슈퍼트렌드는 기본 숨김.
     @Published var showBollinger: Bool = ChartStore.bool("chart.bollinger", true) { didSet { persist("chart.bollinger", showBollinger); recompute() } }
@@ -59,6 +60,9 @@ final class ChartStore: ObservableObject {
     private var pollTask: Task<Void, Never>?
 
     init() {
+        NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.flushViewportSave() }
+        }
         switch TossClient.shared {
         case .success(let c): client = c
         case .failure(let e): errorMessage = e.localizedDescription
@@ -92,19 +96,21 @@ final class ChartStore: ObservableObject {
         nextBefore = nil
         errorMessage = nil
         isLoading = true
-        visibleBars = 80
-        rightMargin = 6
+        flushViewportSave()          // 떠나는 종목/봉의 보기 상태를 먼저 저장
+        viewportReady = false        // 새 뷰포트가 정해질 때까지 저장 금지
         defer { if gen == generation { isLoading = false } }
         do {
             let r = try await client.fetchCandles(symbol: sym, interval: iv, count: iv.defaultCount)
             guard gen == generation else { return }
             candles = r.candles
+            applyInitialViewport()
             nextBefore = r.nextBefore
             lastUpdate = Date(); pollError = nil
             if r.candles.isEmpty { errorMessage = "\(sym) 캔들 데이터가 없습니다." }
         } catch {
             guard gen == generation else { return }
             errorMessage = error.localizedDescription
+            applyInitialViewport()
         }
     }
 
@@ -192,6 +198,55 @@ final class ChartStore: ObservableObject {
             guard gen == generation else { return }
             pollError = error.localizedDescription   // 조용히 삼키지 않는다 — 헤더에 표시
         }
+    }
+
+    // MARK: Viewport 저장·복원 (웹 chartViewportPreference — 종목:봉 단위별로 줌·스크롤 위치 기억)
+
+    private struct SavedViewport: Codable { var visibleBars: Double; var rightMargin: Double }
+    private var viewportReady = false
+    private var viewportKey: String?
+    private var saveTask: Task<Void, Never>?
+
+    private func viewportStorageKey(_ k: String) -> String { "viewport.\(k)" }
+
+    /// 저장해도/복원해도 안전한 값인지 — 비정상 스냅샷이 복원돼 차트가 깨지는 것을 막는다.
+    private func isUsable(_ v: SavedViewport) -> Bool {
+        guard v.visibleBars.isFinite, v.rightMargin.isFinite else { return false }
+        guard v.visibleBars >= 10, v.visibleBars <= 500 else { return false }
+        return v.rightMargin >= -(Double(displayCandles.count) + 120) && v.rightMargin <= v.visibleBars * 2
+    }
+
+    /// 데이터가 정해진 뒤 한 번 호출 — 저장된 보기 상태가 있으면 복원, 없으면 기본값.
+    func applyInitialViewport() {
+        let key = "\(symbol):\(interval.rawValue)"
+        viewportKey = key
+        var bars = 80.0, margin = 6.0
+        if let d = UserDefaults.standard.data(forKey: viewportStorageKey(key)),
+           let saved = try? JSONDecoder().decode(SavedViewport.self, from: d), isUsable(saved) {
+            bars = saved.visibleBars; margin = saved.rightMargin
+        }
+        visibleBars = bars
+        rightMargin = margin
+        clampViewport()
+        viewportReady = true
+    }
+
+    /// 팬/줌 중 잦은 쓰기를 피하려고 잠깐 모았다가 저장.
+    private func scheduleViewportSave() {
+        guard viewportReady else { return }
+        saveTask?.cancel()
+        saveTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 400_000_000)
+            if !Task.isCancelled { self?.flushViewportSave() }
+        }
+    }
+
+    func flushViewportSave() {
+        saveTask?.cancel(); saveTask = nil
+        guard viewportReady, let key = viewportKey else { return }
+        let v = SavedViewport(visibleBars: visibleBars, rightMargin: rightMargin)
+        guard isUsable(v), let d = try? JSONEncoder().encode(v) else { return }
+        UserDefaults.standard.set(d, forKey: viewportStorageKey(key))
     }
 
     // MARK: Viewport

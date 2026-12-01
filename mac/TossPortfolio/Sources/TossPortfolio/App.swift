@@ -12,6 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let sym = CommandLine.arguments.dropFirst(i + 1).first ?? "AAPL"
             Task { @MainActor in await runContextCheck(sym) }
         }
+        if CommandLine.arguments.contains("--check-viewport") { Task { @MainActor in runViewportCheck() } }
         if let i = CommandLine.arguments.firstIndex(of: "--check-stores") {
             let a = Array(CommandLine.arguments.dropFirst(i + 1))
             Task { @MainActor in await runStoreCheck(a.first ?? "AAPL", seconds: Double(a.count > 1 ? a[1] : "") ?? 15) }
@@ -547,5 +548,46 @@ func runStoreCheck(_ symbol: String, seconds: Double) async {
     }
     rows.forEach { print($0) }
     print("changes over \(Int(seconds))s: candle=\(changes.candle) price=\(changes.price) book=\(changes.book)")
+    exit(0)
+}
+
+/// `TossPortfolio --check-viewport`: 보기 상태(줌·스크롤) 저장/복원, 초기 맞춤, 스크롤 위치 고정을 합성 캔들로 검증(네트워크 없음).
+@MainActor
+func runViewportCheck() {
+    func synth(_ n: Int, startT: Double = 1_000_000) -> [Candle] {
+        (0..<n).map { i in Candle(t: startT + Double(i) * 300, label: "", o: 100, h: 101, l: 99, c: 100.5, v: 10) }
+    }
+    func mk(_ sym: String, _ iv: CandleInterval = .m5, n: Int = 120) -> ChartStore {
+        let s = ChartStore(); s.symbol = sym; s.interval = iv; s.candles = synth(n); return s
+    }
+    func line(_ ok: Bool, _ msg: String) { print((ok ? "PASS" : "FAIL") + " " + msg) }
+    for k in ["viewport.TESTVP:5m", "viewport.TESTVP:1d"] { UserDefaults.standard.removeObject(forKey: k) }
+
+    // 1) 저장된 값이 없으면 기본 뷰포트
+    let a = mk("TESTVP"); a.applyInitialViewport()
+    line(a.visibleBars > 0 && a.rightMargin.isFinite, "초기 뷰포트 적용 bars=\(a.visibleBars) margin=\(a.rightMargin)")
+    let defBars = a.visibleBars, defMargin = a.rightMargin
+
+    // 2) 이동·확대 후 저장
+    a.zoom(factor: 1.5)
+    a.pan(dx: 600, barWidth: 10)   // 과거 쪽으로 60봉
+    let savedBars = a.visibleBars, savedMargin = a.rightMargin
+    a.flushViewportSave()
+    line(savedBars != defBars || savedMargin != defMargin, "변경됨 bars=\(String(format: "%.1f", savedBars)) margin=\(String(format: "%.1f", savedMargin))")
+
+    // 3) 새 스토어(= 앱 재시작/종목 재진입)에서 같은 종목·봉이면 복원
+    let b = mk("TESTVP"); b.applyInitialViewport()
+    line(abs(b.visibleBars - savedBars) < 1e-9 && abs(b.rightMargin - savedMargin) < 1e-9, "같은 종목:봉 복원 bars=\(String(format: "%.1f", b.visibleBars)) margin=\(String(format: "%.1f", b.rightMargin))")
+
+    // 4) 다른 봉 단위는 별도 저장 — 저장값이 없으므로 기본값
+    let c = mk("TESTVP", .d1); c.applyInitialViewport()
+    line(abs(c.visibleBars - defBars) < 1e-9, "다른 봉 단위(1d)는 기본값 bars=\(c.visibleBars)")
+
+    // 5) 오염된 저장값은 무시하고 기본값으로 자가 치유
+    UserDefaults.standard.set(Data("{\"visibleBars\":1e9,\"rightMargin\":-1e9}".utf8), forKey: "viewport.TESTVP:1d")
+    let d = mk("TESTVP", .d1); d.applyInitialViewport()
+    line(abs(d.visibleBars - defBars) < 1e-9, "비정상 저장값 무시 → 기본값 bars=\(d.visibleBars)")
+
+    for k in ["viewport.TESTVP:5m", "viewport.TESTVP:1d"] { UserDefaults.standard.removeObject(forKey: k) }
     exit(0)
 }
