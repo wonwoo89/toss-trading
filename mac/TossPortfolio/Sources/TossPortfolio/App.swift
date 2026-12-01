@@ -597,6 +597,40 @@ func runViewportCheck() {
     let d = mk("TESTVP", .d1); d.applyInitialViewport()
     line(abs(d.visibleBars - 180) < 1e-9, "비정상 저장값 무시 → 초기 맞춤 bars=\(d.visibleBars)")
 
+
+    // 6) 스크롤 위치 고정 — 실시간 근처에서는 새 봉을 따라가고(여백 1/3 유지), 과거를 보는 중에는 같은 시간대 유지
+    func next(_ s: ChartStore, _ k: Int = 1) -> [Candle] {
+        let last = s.candles.last!.t
+        return s.candles + (1...k).map { Candle(t: last + Double($0) * 300, label: "", o: 100, h: 101, l: 99, c: 100.5, v: 10) }
+    }
+    let live2 = mk("TESTVP"); live2.applyInitialViewport()
+    let liveMargin0 = live2.rightMargin
+    live2.candles = next(live2, 3)
+    line(abs(live2.rightMargin - liveMargin0) < 1e-9, "실시간 근처: 새 봉 3개 → 여백 유지 margin=\(live2.rightMargin) (화면이 새 봉을 따라감)")
+
+    let back = mk("TESTVP"); back.applyInitialViewport()
+    back.pan(dx: 1000, barWidth: 10)                      // 과거로 100봉
+    let marginBack = back.rightMargin
+    let edgeIdx0 = Double(back.displayCandles.count - 1) + marginBack
+    let edgeT0 = back.displayCandles[Int(edgeIdx0.rounded())].t
+    back.candles = next(back, 2)
+    let edgeIdx1 = Double(back.displayCandles.count - 1) + back.rightMargin
+    let edgeT1 = back.displayCandles[Int(edgeIdx1.rounded())].t
+    line(!ChartStore.isNearRealtime(rightMargin: marginBack, visibleBars: back.visibleBars), "과거 보는 중 판정 margin=\(String(format: "%.1f", marginBack))")
+    line(edgeT0 == edgeT1, "과거 보는 중: 새 봉 2개 → 오른쪽 가장자리 시각 유지 (여백 \(String(format: "%.1f", marginBack)) → \(String(format: "%.1f", back.rightMargin)))")
+
+    // 과거 봉을 앞에 붙여도(loadOlder) 보던 위치 유지
+    let older = (1...50).map { Candle(t: back.candles.first!.t - Double($0) * 300, label: "", o: 100, h: 101, l: 99, c: 100.5, v: 10) }.reversed()
+    let m1 = back.rightMargin
+    back.candles = Array(older) + back.candles
+    line(abs(back.rightMargin - m1) < 1e-9 && back.displayCandles[Int((Double(back.displayCandles.count - 1) + back.rightMargin).rounded())].t == edgeT0,
+         "과거 봉 50개를 앞에 붙여도 위치 유지 margin=\(String(format: "%.1f", back.rightMargin))")
+
+    // 옵션 토글(새 봉 없음)은 보기를 건드리지 않는다
+    let m2 = back.rightMargin
+    back.showBollinger.toggle(); back.showBollinger.toggle()
+    line(abs(back.rightMargin - m2) < 1e-9, "지표 토글은 보기에 영향 없음")
+
     for k in ["viewport.TESTVP:5m", "viewport.TESTVP:1d"] { UserDefaults.standard.removeObject(forKey: k) }
     exit(0)
 }

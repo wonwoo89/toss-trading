@@ -44,7 +44,9 @@ final class ChartStore: ObservableObject {
 
     /// 지표는 실제 캔들로, 화면은 분봉 공백을 채운 캔들로 그린다(표시 전용 — CandleChart.tsx fillCandleGaps).
     private func recompute() {
+        let oldLastT = displayCandles.last?.t
         displayCandles = Indicators.fillGaps(candles, intervalSec: interval.gapFillSeconds)
+        keepViewportAnchored(previousLastTime: oldLastT)
         bb = showBollinger ? Indicators.bollinger(candles) : []
         st = showSupertrend ? Indicators.supertrend(candles) : []
         vp = showVolumeProfile ? Indicators.volumeProfile(candles, bins: vpBins) : nil
@@ -280,11 +282,27 @@ final class ChartStore: ObservableObject {
         if firstVisibleIndex < 15 { Task { await loadOlder() } }
     }
 
-    var firstVisibleIndex: Double { Double(candles.count - 1) + rightMargin - visibleBars + 1 }
+    /// 화면(ChartGeometry)이 쓰는 표시용 캔들 기준 — 공백 채움 캔들이 섞여도 같은 좌표계로 계산한다.
+    var firstVisibleIndex: Double { Double(displayCandles.count - 1) + rightMargin - visibleBars + 1 }
 
     private func clampViewport() {
         let upper = visibleBars * 0.4
-        let lower = min(visibleBars * 0.3 - Double(candles.count - 1), upper)
+        let lower = min(visibleBars * 0.3 - Double(displayCandles.count - 1), upper)
         rightMargin = min(upper, max(lower, rightMargin))
+    }
+
+    /// 끝에 새 봉이 붙었을 때 보기를 어떻게 할지 (웹 isNearRealtimeViewport / enforceRealtimeRightMargin).
+    /// - 실시간 근처: 오른쪽 여백을 1/3 로 유지 — 화면이 새 봉을 따라간다.
+    /// - 과거를 보는 중: 같은 시간대를 유지하려고 여백을 새 봉 수만큼 줄인다(안 그러면 봉이 생길 때마다 화면이 한 칸씩 밀림).
+    /// 과거 봉을 앞에 붙이는 경우(loadOlder)는 여백이 '마지막 봉 기준'이라 영향이 없다.
+    private func keepViewportAnchored(previousLastTime: Double?) {
+        guard viewportReady, let previousLastTime else { return }
+        let appended = displayCandles.reversed().prefix(while: { $0.t > previousLastTime }).count
+        guard appended > 0 else { return }
+        if Self.isNearRealtime(rightMargin: rightMargin, visibleBars: visibleBars) {
+            rightMargin = visibleBars * Self.rightMarginFraction
+        } else {
+            rightMargin -= Double(appended)
+        }
     }
 }
