@@ -38,15 +38,11 @@ struct PortfolioView: View {
                 ScrollView { standalone }
             }
         }
-        .confirmationDialog(
-            "주문을 취소할까요?",
-            isPresented: Binding(get: { orderToCancel != nil }, set: { if !$0 { orderToCancel = nil } }),
-            presenting: orderToCancel
-        ) { order in
-            Button("주문 취소", role: .destructive) { Task { await store.cancel(order) } }
-            Button("닫기", role: .cancel) {}
-        } message: { order in
-            Text("\(order.symbol) \(order.isBuy ? "매수" : "매도") \(order.quantity.map(Fmt.quantity) ?? "—")주 @ \(Fmt.price(order.price))")
+        // 확인창 없이 즉시 취소
+        .onChange(of: orderToCancel?.id) { _, _ in
+            guard let order = orderToCancel else { return }
+            orderToCancel = nil
+            Task { await store.cancel(order) }
         }
     }
 }

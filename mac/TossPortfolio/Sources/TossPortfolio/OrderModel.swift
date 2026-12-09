@@ -288,7 +288,7 @@ final class OrderModel: ObservableObject {
 
     // MARK: 주문 생성 (handleSubmit 포팅)
 
-    /// 검증 후 확인 대기 상태(pending)로 둔다. 실제 접수는 `submit` — 확인창에서 사용자가 승인해야 한다.
+    /// 검증 후 pending 에 올리면 OrderFormView 가 확인 없이 즉시 `submit` 한다.
     func request(side: OrderSide, sellAll: Bool = false, calc: OrderCalc) {
         if submitting { return }
         switch buildPayload(side: side, sellAll: sellAll, calc: calc) {
