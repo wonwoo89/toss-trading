@@ -115,6 +115,9 @@ final class MarketContextModel: ObservableObject {
     @Published var calendar: MarketCalendarRaw?
     @Published var calendarError: String?
     @Published var warnings: [String] = []
+    /// Nasdaq 거래정지 RSS — 종목별 최근 정지 1건(재개된 것 포함).
+    @Published var halts: [String: TradeHalt] = [:]
+    @Published var haltsUpdated: Date?
 
     private var client: TossClient?
     private var pollTask: Task<Void, Never>?
@@ -126,8 +129,19 @@ final class MarketContextModel: ObservableObject {
     init() { if case .success(let c) = TossClient.shared { client = c } }
 
     private var pollRefs = 0
+    private var haltTask: Task<Void, Never>?
     func start() {
         pollRefs += 1
+        if haltTask == nil {
+            haltTask = Task { [weak self] in
+                while !Task.isCancelled {
+                    if let h = try? await TradeHalts.fetch() {
+                        self?.halts = TradeHalts.latestBySymbol(h); self?.haltsUpdated = Date()
+                    }
+                    try? await Task.sleep(nanoseconds: 30_000_000_000)   // 피드 ttl 1분 — 30초 주기
+                }
+            }
+        }
         guard pollTask == nil else { return }
         pollTask = Task { [weak self] in
             while !Task.isCancelled {
@@ -138,7 +152,7 @@ final class MarketContextModel: ObservableObject {
     }
     func stop() {
         pollRefs = max(0, pollRefs - 1)
-        if pollRefs == 0 { pollTask?.cancel(); pollTask = nil }
+        if pollRefs == 0 { pollTask?.cancel(); pollTask = nil; haltTask?.cancel(); haltTask = nil }
     }
 
     private func loadCalendar() async {
@@ -191,6 +205,13 @@ struct MarketContextView: View {
             }
             row("당일·변동") { chips(day) }
             if let h = holding, h.quantity > 0 { row("보유 포지션") { chips(position(h, price: price, commission: commission)) } }
+            if let h = ctx.halts[chart.symbol.uppercased()], h.isActive || isToday(h.haltedAt) {
+                row("거래정지") {
+                    Text(h.isActive ? "정지 중" : "재개됨")
+                        .font(.system(size: 12).weight(.semibold)).foregroundStyle(h.isActive ? Palette.up : .secondary)
+                    Text(haltDetail(h)).font(.system(size: 12)).foregroundStyle(.secondary)
+                }
+            }
             if !ctx.warnings.isEmpty {
                 row("종목 경고") {
                     Text(ctx.warnings.map { MarketContextModel.warningLabels[$0] ?? $0 }.joined(separator: " · "))
@@ -199,6 +220,44 @@ struct MarketContextView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func isToday(_ d: Date?) -> Bool {
+        guard let d else { return false }
+        return Date().timeIntervalSince(d) < 86_400
+    }
+
+    private static let kst: DateFormatter = {
+        let f = DateFormatter(); f.locale = Locale(identifier: "ko_KR")
+        f.timeZone = TimeZone(identifier: "Asia/Seoul"); f.dateFormat = "MM.dd HH:mm:ss"
+        return f
+    }()
+
+    private static func remaining(_ t: Date) -> String {
+        let n = Int(t.timeIntervalSinceNow.rounded(.up))
+        guard n > 0 else { return " · 재개 대기" }
+        return String(format: " · 남은 %d:%02d", n / 60, n % 60)
+    }
+
+    private func haltDetail(_ h: TradeHalt) -> String {
+        var parts = ["\(h.reasonLabel) (\(h.reasonCode))"]
+        if let t = h.haltedAt { parts.append("정지 \(Self.kst.string(from: t)) KST") }
+        if h.isActive {
+            if let r = h.resumptionQuoteAt, r > (h.haltedAt ?? .distantPast) {
+                parts.append("재개 예정 \(Self.kst.string(from: r)) KST" + Self.remaining(r))
+            } else if h.isLULD, let t = h.haltedAt {
+                // 피드는 정지 직후 재개 시각을 비워 둔다. LULD 정지는 5분이 기본이고, 재개 호가가 안 모이면 5분씩 연장된다.
+                var r = t.addingTimeInterval(300)
+                while r < Date() { r = r.addingTimeInterval(300) }
+                parts.append("재개 예상 ~\(Self.kst.string(from: r)) KST" + Self.remaining(r) + " (5분 단위 연장 가능)")
+            } else {
+                parts.append("재개 시각 미정")
+            }
+        } else if let r = h.resumptionTradeAt {
+            parts.append("재개 \(Self.kst.string(from: r)) KST")
+        }
+        parts.append("Nasdaq")
+        return parts.joined(separator: " · ")
     }
 
     private func sessionColor(_ k: SessionKind) -> Color {
