@@ -117,7 +117,6 @@ struct OrderFormView: View {
     @EnvironmentObject var portfolio: PortfolioStore
     @EnvironmentObject var chart: ChartStore
     @EnvironmentObject var events: OrderEvents
-    @State private var confirmCancelAll = false
 
     private var holding: Holding? { portfolio.holdings.first { $0.symbol.uppercased() == m.symbol } }
     private var openOrderCount: Int { portfolio.openOrders.filter { $0.symbol.uppercased() == m.symbol }.count }
@@ -142,18 +141,11 @@ struct OrderFormView: View {
         .onAppear { m.setSymbol(chart.symbol); m.start() }
         .onDisappear { m.stop() }
         .onChange(of: chart.symbol) { _, s in m.setSymbol(s) }
-        // 실제 돈이 오가는 주문 — 웹과 달리 접수 전에 한 번 더 확인한다.
-        .alert("주문 확인", isPresented: Binding(get: { m.pending != nil }, set: { if !$0 { m.pending = nil } }), presenting: m.pending) { p in
-            Button("\(p.payload.side.label) 주문 접수", role: p.payload.side == .sell ? .destructive : nil) {
-                Task { await m.submit(p, portfolio: portfolio, chart: chart, events: events) }
-            }
-            Button("취소", role: .cancel) {}
-        } message: { p in
-            Text("\(p.payload.summary)\n실제 주문이 접수됩니다.")
-        }
-        .confirmationDialog("이 종목의 미체결 주문 \(openOrderCount)건을 모두 취소할까요?", isPresented: $confirmCancelAll) {
-            Button("모두 취소", role: .destructive) { Task { await m.cancelAll(portfolio: portfolio) } }
-            Button("닫기", role: .cancel) {}
+        // 확인창 없이 즉시 접수 — request()가 검증을 통과시킨 주문을 바로 제출한다.
+        .onChange(of: m.pending?.id) { _, _ in
+            guard let p = m.pending else { return }
+            m.pending = nil
+            Task { await m.submit(p, portfolio: portfolio, chart: chart, events: events) }
         }
     }
 
@@ -303,7 +295,7 @@ struct OrderFormView: View {
                 HStack(spacing: 8) {
                     Text("매도 가능: " + ((c.sellable ?? 0) > 0 ? "\(Fmt.quantity(c.sellable!))주" : (c.sellable != nil || m.sellable != nil ? "0주" : "—")))
                     if openOrderCount > 0 {
-                        Button(m.cancelingAll ? "취소 중…" : "미체결 \(openOrderCount)건 취소") { confirmCancelAll = true }
+                        Button(m.cancelingAll ? "취소 중…" : "미체결 \(openOrderCount)건 취소") { Task { await m.cancelAll(portfolio: portfolio) } }
                             .buttonStyle(.borderless).foregroundStyle(Palette.up).disabled(m.cancelingAll)
                     }
                 }

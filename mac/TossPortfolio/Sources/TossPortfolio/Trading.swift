@@ -53,9 +53,13 @@ enum TakeProfit {
         guard let pct, pct.isFinite else { return defaultCommission }
         return min(max(pct, 0), 5) / 100
     }
-    private static func roundUsd(_ p: Double) -> Double { ((p * 100) + 1e-9).rounded(.down) / 100 }
+    /// 호가단위 내림 — $1 미만은 $0.0001 단위(센트로 자르면 $0.19대 종목에서 목표가가 최대 5%까지 부풀려진다).
+    private static func roundUsd(_ p: Double) -> Double { Tick.floor(p) }
     /// 하한가는 올림 — 내림하면 목표 실수익에서 1센트 미달할 수 있다.
-    private static func ceilUsd(_ p: Double) -> Double { (p * 100 - 1e-9).rounded(.up) / 100 }
+    private static func ceilUsd(_ p: Double) -> Double {
+        let inv = (1 / Tick.size(p)).rounded()
+        return (p * inv - 1e-6).rounded(.up) / inv
+    }
 
     private static func scale(_ c: CostContext?, qty: Double) -> CostContext? {
         guard var c else { return nil }

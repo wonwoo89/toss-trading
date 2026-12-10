@@ -34,6 +34,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let sym = CommandLine.arguments.dropFirst(i + 1).first ?? "AAPL"
             Task { @MainActor in await runBookCheck(sym) }
         }
+        if CommandLine.arguments.contains("--check-halts") {
+            Task { @MainActor in
+                do {
+                    let all = try await TradeHalts.fetch()
+                    let by = TradeHalts.latestBySymbol(all)
+                    let active = by.values.filter(\.isActive).sorted { $0.symbol < $1.symbol }
+                    print("PASS halts: items=\(all.count) symbols=\(by.count) active=\(active.count)")
+                    for h in active.prefix(8) { print("  \(h.symbol) \(h.reasonCode) \(h.reasonLabel) halted=\(h.haltedAt.map { "\($0)" } ?? "—")") }
+                    if all.contains(where: { $0.haltedAt == nil }) { print("FAIL: haltedAt 파싱 실패 항목 있음") }
+                } catch { print("FAIL halts: \(error.localizedDescription)") }
+                exit(0)
+            }
+        }
+        if CommandLine.arguments.contains("--check-takeprofit") {
+            // 평단 $0.193 · 2549주 · 현재가 $0.1789 (비용 스냅샷 포함) — 센트 올림으로 목표가가 부풀려지지 않아야 한다.
+            var h = CostContext(nil)
+            h.holdingQuantity = 2549; h.grossProfitLoss = -35.96; h.profitLossCostDrag = 0.79; h.referencePrice = 0.1789
+            for t in [1.0, 3, 5, 10, 20] {
+                let p = TakeProfit.sellPrice(avg: 0.193, qty: 2549, targetPct: t, cost: h, commissionPct: 0.1)
+                let e = TakeProfit.estimate(avg: 0.193, qty: 2549, sellPrice: p, cost: h, reference: 0.1789, commissionPct: 0.1)
+                print(String(format: "target %4.1f%% -> $%.4f  estimate %.2f%%", t, p, e?.ratePercent ?? .nan))
+            }
+            exit(0)
+        }
         if let i = CommandLine.arguments.firstIndex(of: "--check-order") {
             let sym = CommandLine.arguments.dropFirst(i + 1).first ?? "AAPL"
             Task { @MainActor in await runOrderCheck(sym) }
