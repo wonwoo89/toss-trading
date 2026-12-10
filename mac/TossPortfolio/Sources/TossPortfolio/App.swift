@@ -631,6 +631,27 @@ func runViewportCheck() {
     back.showBollinger.toggle(); back.showBollinger.toggle()
     line(abs(back.rightMargin - m2) < 1e-9, "지표 토글은 보기에 영향 없음")
 
+
+    // 7) 매물대는 '보이는' 캔들만으로 계산 — 앞 60봉(가격 ~100)과 뒤 60봉(가격 ~200)이 있을 때 뒤쪽만 보이면 구간도 ~200
+    let tw = ChartStore(); tw.symbol = "TESTVP"; tw.interval = .m5
+    tw.candles = (0..<120).map { i in
+        let base = i < 60 ? 100.0 : 200.0
+        return Candle(t: 1_000_000 + Double(i) * 300, label: "", o: base, h: base + 1, l: base - 1, c: base + 0.5, v: 10)
+    }
+    tw.applyInitialViewport()
+    tw.visibleBars = 50; tw.rightMargin = 0   // 마지막 50봉만 보임(인덱스 70…119)
+    let g1 = ChartGeometry(size: CGSize(width: 800, height: 500), store: tw)
+    if let r = g1.visibleIndexRange, let vp = Indicators.volumeProfile(Array(g1.candles[r]), bins: 30), let full = Indicators.volumeProfile(g1.candles, bins: 30) {
+        line(r.lowerBound >= 69 && r.upperBound == 119, "보이는 구간 \(r)")
+        line(vp.bins.first!.low >= 198.9 && vp.bins.last!.high <= 201.1, "보이는 구간 매물대 범위 \(String(format: "%.1f", vp.bins.first!.low))…\(String(format: "%.1f", vp.bins.last!.high)) (기대 199…201)")
+        line(full.bins.first!.low < 100, "전체 캔들 기준이었다면 \(String(format: "%.1f", full.bins.first!.low))…\(String(format: "%.1f", full.bins.last!.high)) — 과거(100대)가 섞여 웹과 달랐음")
+    } else { line(false, "보이는 구간 계산 실패") }
+    tw.visibleBars = 50; tw.rightMargin = -60   // 과거로 이동 → 앞쪽(가격 ~100)이 보임
+    let g2 = ChartGeometry(size: CGSize(width: 800, height: 500), store: tw)
+    if let r = g2.visibleIndexRange, let vp = Indicators.volumeProfile(Array(g2.candles[r]), bins: 30) {
+        line(vp.bins.last!.high <= 101.1, "이동하면 매물대가 따라감 \(String(format: "%.1f", vp.bins.first!.low))…\(String(format: "%.1f", vp.bins.last!.high)) (기대 99…101)")
+    } else { line(false, "이동 후 계산 실패") }
+
     for k in ["viewport.TESTVP:5m", "viewport.TESTVP:1d"] { UserDefaults.standard.removeObject(forKey: k) }
     exit(0)
 }
