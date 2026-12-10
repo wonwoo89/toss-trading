@@ -348,6 +348,10 @@ struct CandleChartView: View {
             }
         }
 
+        // 보이는 범위의 최고가/최저가 마커(토스 스타일) — 최고=위 화살표(상승색), 최저=아래 화살표(하락색).
+        // 라벨: "가격 (현재가 대비 %, 시각 KST)". 웹 buildHighLowMarkers 포팅.
+        drawHighLowMarkers(ctx, g, up: up, down: down)
+
         // 평단선 / 미체결 주문선 / 현재가선
         if let avg = averagePrice, avg > g.pMin, avg < g.pMax {
             hLine(ctx, y: g.y(avg), width: plotW, color: .orange, dash: [4, 3])
@@ -436,6 +440,61 @@ struct CandleChartView: View {
         if store.isLoadingOlder {
             ctx.draw(Text("과거 데이터 불러오는 중…").font(.system(size: 12)).foregroundColor(dim), at: CGPoint(x: 8, y: topPad + 10), anchor: .leading)
         }
+    }
+
+
+    // MARK: 고가·저가 마커
+
+    nonisolated(unsafe) private static let markerTimeFormat: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "ko_KR")
+        f.timeZone = TimeZone(identifier: "Asia/Seoul")
+        f.dateFormat = "MM.dd HH:mm"
+        return f
+    }()
+
+    private func drawHighLowMarkers(_ ctx: GraphicsContext, _ g: ChartGeometry, up: Color, down: Color) {
+        let candles = g.candles
+        let from = max(0, Int(g.leftSlot.rounded(.up)))
+        let to = min(candles.count - 1, Int(g.rightEdge.rounded(.down)))
+        guard from <= to, to - from >= 1, let current = candles.last?.c else { return }
+
+        var hiI = from, loI = from
+        for k in from...to {
+            if candles[k].h > candles[hiI].h { hiI = k }
+            if candles[k].l < candles[loI].l { loI = k }
+        }
+
+        func label(_ extreme: Double, _ t: Double) -> String {
+            var pct = ""
+            if current > 0, extreme > 0 {
+                let p = (current - extreme) / extreme * 100
+                pct = String(format: "%@%.1f%%, ", p >= 0 ? "+" : "", p)
+            }
+            let price = String(Fmt.price(extreme).dropFirst())   // "$" 제거 — 웹 formatMarkerPrice
+            return "\(price) (\(pct)\(Self.markerTimeFormat.string(from: Date(timeIntervalSince1970: t))))"
+        }
+
+        func draw(_ idx: Int, isHigh: Bool, color: Color) {
+            let c = candles[idx]
+            let cx = g.x(Double(idx))
+            let extremeY = g.y(isHigh ? c.h : c.l)
+            let dir: CGFloat = isHigh ? -1 : 1     // 화살표가 캔들에서 멀어지는 방향(위/아래)
+            let tip = extremeY + dir * 3, tail = extremeY + dir * 12
+            var arrow = Path()
+            arrow.move(to: CGPoint(x: cx, y: tip))
+            arrow.addLine(to: CGPoint(x: cx - 4, y: tail)); arrow.addLine(to: CGPoint(x: cx + 4, y: tail)); arrow.closeSubpath()
+            // tip 이 캔들에 가까운 쪽 → 화살표는 캔들을 향한다(최고=▼, 최저=▲)
+            ctx.fill(arrow, with: .color(color))
+
+            let text = ctx.resolve(Text(label(isHigh ? c.h : c.l, c.t)).font(.system(size: 12, weight: .medium).monospacedDigit()).foregroundColor(color))
+            let w = text.measure(in: CGSize(width: 600, height: 30)).width
+            let x = min(max(cx, w / 2 + 4), g.plotW - w / 2 - 4)
+            let yText = isHigh ? max(tail - 3, ChartGeometry.topPad + 16) : min(tail + 3, ChartGeometry.topPad + g.priceH - 10)
+            ctx.draw(text, at: CGPoint(x: x, y: yText), anchor: isHigh ? .bottom : .top)
+        }
+        draw(hiI, isHigh: true, color: up)
+        draw(loI, isHigh: false, color: down)
     }
 
     // MARK: Helpers
