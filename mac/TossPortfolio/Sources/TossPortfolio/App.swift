@@ -225,6 +225,11 @@ struct TossPortfolioApp: App {
                     store.onOpenOrders = { events.update(openOrders: $0) }
                 }
                 .task { await stockIndex.warmUpIfNeeded() }
+                // 검색·보유 종목 클릭·단축키 등 경로와 무관하게, 차트로 본 종목을 최근 목록에 기록
+                .onChange(of: chart.symbol) { _, sym in
+                    guard !sym.isEmpty else { return }
+                    recents.add(sym, name: stockIndex.name(for: sym) ?? store.holdings.first { $0.symbol.uppercased() == sym }?.name)
+                }
                 .font(.system(size: 15))   // 기본 글꼴 13 → 15pt
                 .frame(minWidth: 520, minHeight: 520)
                 .onAppear { store.start() }

@@ -91,7 +91,7 @@ struct SymbolSearchField: View {
                     Button("지우기") { recents.clear() }.buttonStyle(.plain).font(.system(size: 12)).foregroundStyle(.secondary)
                 }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 70), spacing: 6)], alignment: .leading, spacing: 6) {
-                    ForEach(recents.entries) { e in
+                    ForEach(recents.entries.prefix(10)) { e in
                         Button { go(e.symbol, name: e.name) } label: {
                             Text(e.symbol).font(.system(size: 14, weight: .semibold))
                                 .padding(.horizontal, 10).padding(.vertical, 5)

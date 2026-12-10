@@ -119,14 +119,21 @@ private struct SummaryCard: View {
 
 private struct HoldingsCard: View {
     @EnvironmentObject var store: PortfolioStore
+    @EnvironmentObject var recents: RecentSearches
+    @EnvironmentObject var index: StockIndex
     @Binding var showHidden: Bool
     let sidebar: Bool
+    private enum ListTab: String, CaseIterable { case holdings = "보유", recent = "최근" }
+    @State private var listTab: ListTab = .holdings
 
     var body: some View {
         Card(radius: sidebar ? 18 : 12) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
-                    Text("보유 종목").font(.system(size: 17).weight(.semibold))
+                    Picker("", selection: $listTab) {
+                        ForEach(ListTab.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                    }
+                    .pickerStyle(.segmented).labelsHidden().fixedSize()
                     Spacer()
                     HStack(spacing: 6) {
                         Circle().fill(store.isRefreshing ? Palette.up : Color.secondary.opacity(0.4)).frame(width: 6, height: 6)
@@ -141,14 +148,40 @@ private struct HoldingsCard: View {
 
                 // 사이드바에서는 목록만 내부 스크롤(웹 .portfolio-holdings-list)
                 if sidebar && !RenderMode.offscreen {
-                    ScrollView { list }.scrollIndicators(.never)
+                    ScrollView { content }.scrollIndicators(.never)
                 } else {
-                    list
+                    content
                 }
             }
         }
         .frame(maxHeight: sidebar ? .infinity : nil)
         .fixedSize(horizontal: false, vertical: !sidebar)
+    }
+
+    @ViewBuilder private var content: some View {
+        switch listTab {
+        case .holdings: list
+        case .recent: recentList
+        }
+    }
+
+    /// 지금까지 차트로 조회한 종목(최신순). 보유 중이면 수량을 함께 표시.
+    private var recentList: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if recents.entries.isEmpty {
+                Text("조회한 종목이 없습니다.").font(.system(size: 14)).foregroundStyle(.secondary).padding(.vertical, 8)
+            } else {
+                VStack(spacing: 0) {
+                    ForEach(Array(recents.entries.enumerated()), id: \.element.id) { i, e in
+                        if i > 0 { Divider() }
+                        RecentRow(entry: e)
+                    }
+                }
+                Button("전체 지우기") { recents.clear() }
+                    .buttonStyle(.plain).font(.system(size: 12)).foregroundStyle(.secondary)
+            }
+        }
+        .task(id: recents.entries.count) { await index.resolveMissing(recents.entries.map(\.symbol)) }
     }
 
     private var list: some View {
@@ -185,6 +218,44 @@ private struct HoldingsCard: View {
                 }
             }
         }
+    }
+}
+
+private struct RecentRow: View {
+    @EnvironmentObject var store: PortfolioStore
+    @EnvironmentObject var chart: ChartStore
+    @EnvironmentObject var nav: Nav
+    @EnvironmentObject var recents: RecentSearches
+    @EnvironmentObject var index: StockIndex
+    let entry: RecentSearch
+    @State private var hovering = false
+    private var held: Holding? { store.holdings.first { $0.symbol.uppercased() == entry.symbol } }
+    private var isActive: Bool { chart.symbol == entry.symbol }
+    /// 한글명 우선: 종목 인덱스 → 기록된 이름 → 보유 종목명.
+    private var displayName: String? { index.name(for: entry.symbol) ?? entry.name ?? held?.name }
+
+    var body: some View {
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(entry.symbol).font(.system(size: 15).weight(.semibold))
+                if let name = displayName {
+                    Text(name).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
+                }
+            }
+            Spacer()
+            if let h = held {
+                Text("보유 \(Fmt.quantity(h.quantity))주").font(.system(size: 12)).foregroundStyle(.secondary)
+            }
+            Button { recents.remove(entry.symbol) } label: { Image(systemName: "xmark") }
+                .buttonStyle(.plain).foregroundStyle(.secondary).font(.system(size: 11))
+                .opacity(hovering ? 1 : 0).allowsHitTesting(hovering)
+                .help("목록에서 제거")
+        }
+        .padding(.vertical, 8).padding(.horizontal, 6)
+        .background(RoundedRectangle(cornerRadius: 6).fill(isActive ? Color.accentColor.opacity(0.14) : .clear))
+        .contentShape(Rectangle())
+        .onHover { hovering = $0 }
+        .onTapGesture { chart.open(entry.symbol); nav.tab = .chart; nav.sideTab = .order }
     }
 }
 
