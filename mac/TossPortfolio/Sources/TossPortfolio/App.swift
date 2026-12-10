@@ -1,11 +1,24 @@
 import SwiftUI
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    private var activity: NSObjectProtocol?
+
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // 실시간 시세 앱이므로 App Nap(가려지거나 비활성일 때 타이머 지연)을 끈다. 시스템 잠자기는 허용.
+        activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiatedAllowingIdleSystemSleep], reason: "실시간 시세 갱신")
+        PollKick.install()
         if CommandLine.arguments.contains("--check") { Task { @MainActor in await runCheck() } }
         if let i = CommandLine.arguments.firstIndex(of: "--check-context") {
             let sym = CommandLine.arguments.dropFirst(i + 1).first ?? "AAPL"
             Task { @MainActor in await runContextCheck(sym) }
+        }
+        if let i = CommandLine.arguments.firstIndex(of: "--check-stores") {
+            let a = Array(CommandLine.arguments.dropFirst(i + 1))
+            Task { @MainActor in await runStoreCheck(a.first ?? "AAPL", seconds: Double(a.count > 1 ? a[1] : "") ?? 15) }
+        }
+        if let i = CommandLine.arguments.firstIndex(of: "--check-live") {
+            let a = Array(CommandLine.arguments.dropFirst(i + 1))
+            Task { @MainActor in await runLiveCheck(a.first ?? "AAPL", seconds: Double(a.count > 1 ? a[1] : "") ?? 25) }
         }
         if let i = CommandLine.arguments.firstIndex(of: "--check-poll") {
             let sym = CommandLine.arguments.dropFirst(i + 1).first ?? "AAPL"
@@ -463,5 +476,76 @@ func runPollCheck(_ symbol: String) async {
         let rate = Double(lat.count + fails) / Date().timeIntervalSince(t0)
         print("\(iv.rawValue): polls=\(lat.count + fails) ok=\(lat.count) fail=\(fails) avgLatency=\(String(format: "%.0f", avg * 1000))ms max=\(String(format: "%.0f", (lat.max() ?? 0) * 1000))ms → \(String(format: "%.1f", rate)) polls/s")
     }
+    exit(0)
+}
+
+/// `TossPortfolio --check-live AAPL 25`: 앱과 같은 조건으로 모든 폴러를 동시에 돌려 갱신 주기·지연·실패·값 변화를 실측한다.
+@MainActor
+func runLiveCheck(_ symbol: String, seconds: Double) async {
+    guard case .success(let client) = TossClient.shared else { print("FAIL: 자격증명"); exit(1) }
+    final class Stat { var n = 0, fail = 0, changed = 0, lat = 0.0, maxLat = 0.0, last = "", errs = Set<String>() }
+    let names = ["candle5m", "price", "orderbook+trades", "holdings"]
+    let stats = Dictionary(uniqueKeysWithValues: names.map { ($0, Stat()) })
+    let start = Date()
+    func running() -> Bool { Date().timeIntervalSince(start) < seconds }
+    func run(_ name: String, every: Double, _ op: @escaping () async throws -> String) async {
+        let st = stats[name]!
+        while running() {
+            let t = Date()
+            do {
+                let v = try await op()
+                let dt = Date().timeIntervalSince(t)
+                st.n += 1; st.lat += dt; st.maxLat = max(st.maxLat, dt)
+                if v != st.last { st.changed += 1; st.last = v }
+            } catch { st.fail += 1; st.errs.insert(String("\(error)".prefix(80))) }
+            try? await Task.sleep(nanoseconds: UInt64(every * 1_000_000_000))
+        }
+    }
+    await withTaskGroup(of: Void.self) { g in
+        g.addTask { await run("candle5m", every: 0.5) { let r = try await client.fetchCandles(symbol: symbol, interval: .m5, count: 3); return r.candles.last.map { "\($0.t)|\($0.c)|\($0.v)" } ?? "-" } }
+        g.addTask { await run("price", every: 0.5) { String(try await client.lastPrice(symbol: symbol) ?? -1) } }
+        g.addTask { await run("orderbook+trades", every: 0.5) {
+            async let ob = client.orderbook(symbol: symbol); async let tr = client.trades(symbol: symbol)
+            let (o, t) = try await (ob, tr)
+            return "\(o.bids.first?.price ?? 0)|\(o.asks.first?.price ?? 0)|\(t.first?.price ?? 0)|\(t.count)" } }
+        g.addTask { await run("holdings", every: 2) {
+            let h = try await client.holdings(); _ = try await client.buyingPower(); _ = try await client.openOrders()
+            return h.map { $0.lastPrice?.value.map { "\($0)" } ?? "" }.joined(separator: ",") } }
+    }
+    let total = Date().timeIntervalSince(start)
+    for n in names {
+        let s = stats[n]!
+        print("\(n): polls=\(s.n) fail=\(s.fail) changed=\(s.changed) avgLat=\(s.n > 0 ? Int(s.lat / Double(s.n) * 1000) : 0)ms maxLat=\(Int(s.maxLat * 1000))ms → \(String(format: "%.2f", Double(s.n + s.fail) / total)) polls/s \(s.errs.isEmpty ? "" : "errors=\(s.errs)")")
+    }
+    exit(0)
+}
+
+/// `TossPortfolio --check-stores AAPL 15`: 앱의 실제 스토어(ChartStore/OrderModel/OrderbookModel)를 폴링시켜 1초마다 게시값을 찍는다.
+@MainActor
+func runStoreCheck(_ symbol: String, seconds: Double) async {
+    let chart = ChartStore(), order = OrderModel(), book = OrderbookModel()
+    chart.symbol = symbol.uppercased()
+    await chart.reload()
+    order.setSymbol(symbol); book.setSymbol(symbol)
+    chart.startPolling(); order.start(); book.start()
+    // 레이아웃 전환 시뮬레이션: 새 화면 appear(start) 가 옛 화면 disappear(stop) 보다 먼저 오는 순서 — 폴링이 살아 있어야 한다.
+    chart.startPolling(); chart.stopPolling()
+    order.start(); order.stop()
+    book.start(); book.stop()
+    var rows: [String] = []
+    var changes = (candle: 0, price: 0, book: 0)
+    var last = ("", "", "")
+    let t0 = Date()
+    while Date().timeIntervalSince(t0) < seconds {
+        try? await Task.sleep(nanoseconds: 1_000_000_000)
+        let c = chart.candles.last.map { "\(Int($0.t))/\($0.c)/\(Int($0.v))" } ?? "-"
+        let p = order.currentPrice.map { "\($0)" } ?? "-"
+        let b = "\(book.bids.first?.price ?? 0)/\(book.asks.first?.price ?? 0)/\(book.trades.first?.price ?? 0)"
+        if c != last.0 { changes.candle += 1 }; if p != last.1 { changes.price += 1 }; if b != last.2 { changes.book += 1 }
+        last = (c, p, b)
+        rows.append("t+\(Int(Date().timeIntervalSince(t0)))s candle=\(c) price=\(p) book=\(b) err=\(chart.errorMessage ?? "-")")
+    }
+    rows.forEach { print($0) }
+    print("changes over \(Int(seconds))s: candle=\(changes.candle) price=\(changes.price) book=\(changes.book)")
     exit(0)
 }

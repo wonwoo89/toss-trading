@@ -28,6 +28,9 @@ final class PortfolioStore: ObservableObject {
         case .success(let c): client = c
         case .failure(let e): errorMessage = e.localizedDescription
         }
+        NotificationCenter.default.addObserver(forName: PollKick.name, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.restart() }
+        }
     }
 
     // MARK: Derived (useSymbolTrading.portfolioTotals 와 동일 규칙)
@@ -64,6 +67,14 @@ final class PortfolioStore: ObservableObject {
     }
 
     func stop() { pollTask?.cancel(); pollTask = nil }
+
+    /// 활성화/잠자기 해제 시 체인을 끊고 다시 시작(멈춘 요청·늘어진 sleep 복구).
+    func restart() {
+        guard pollTask != nil else { return }
+        pollTask?.cancel(); pollTask = nil
+        isRefreshing = false
+        start()
+    }
 
     func refresh() async {
         guard let client, !isRefreshing else { return }
