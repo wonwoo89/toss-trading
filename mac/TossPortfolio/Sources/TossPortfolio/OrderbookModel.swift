@@ -69,8 +69,14 @@ final class OrderbookModel: ObservableObject {
         let (book, ticks) = await (ob, tr)
         guard gen == generation else { return }   // 종목이 바뀐 뒤 늦게 온 응답은 폐기
         // 일시 실패 시 직전 값을 유지(깜빡임 방지)
-        if let book { bids = book.bids; asks = book.asks; isLoaded = true; errorMessage = nil }
+        if let book {
+            // 값이 같으면 대입하지 않는다(0.5초 폴링마다 호가·주문폼 화면이 다시 그려지지 않게)
+            if bids != book.bids { bids = book.bids }
+            if asks != book.asks { asks = book.asks }
+            if !isLoaded { isLoaded = true }
+            if errorMessage != nil { errorMessage = nil }
+        }
         else if !isLoaded { errorMessage = "호가를 불러오지 못했습니다." }
-        if let ticks { trades = ticks }
+        if let ticks, ticks != trades { trades = ticks }
     }
 }

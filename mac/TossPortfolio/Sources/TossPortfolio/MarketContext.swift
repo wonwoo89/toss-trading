@@ -38,9 +38,10 @@ enum MarketSession {
         return (Date(timeIntervalSince1970: a), Date(timeIntervalSince1970: b))
     }
 
-    private static func kst(_ d: Date) -> String {
-        let f = DateFormatter(); f.dateFormat = "HH:mm"; f.timeZone = TimeZone(identifier: "Asia/Seoul"); return f.string(from: d)
-    }
+    nonisolated(unsafe) private static let kstFormatter: DateFormatter = {
+        let f = DateFormatter(); f.dateFormat = "HH:mm"; f.timeZone = TimeZone(identifier: "Asia/Seoul"); return f
+    }()
+    private static func kst(_ d: Date) -> String { kstFormatter.string(from: d) }
 
     static func countdown(_ ms: Double) -> String? {
         guard ms > 0 else { return nil }
@@ -56,15 +57,33 @@ enum MarketSession {
     }
 
     /// 토스 캘린더는 세션을 KST 날짜로 버킷팅 — 정규장이 자정을 넘기므로 전날·오늘·다음날을 모두 모아 현재/다음 세션을 찾는다.
+    /// 캘린더 문자열 파싱 결과 — 캘린더가 바뀔 때만 만들고, 1초 틱에서는 재사용한다.
+    struct Prepared {
+        let sessions: [(SessionKind, String, Date, Date)]
+        let todayHasSessions: Bool
+        let todayDate: String
+        let valid: Bool
+    }
+
+    static func prepare(_ cal: MarketCalendarRaw?) -> Prepared {
+        guard let today = cal?.today else { return Prepared(sessions: [], todayHasSessions: false, todayDate: "", valid: false) }
+        return Prepared(sessions: collect([cal?.previousBusinessDay, today, cal?.nextBusinessDay]),
+                        todayHasSessions: !collect([today]).isEmpty, todayDate: today.date ?? "", valid: true)
+    }
+
     static func resolve(_ cal: MarketCalendarRaw?, now: Date = Date()) -> SessionStatus {
-        guard let today = cal?.today else { return SessionStatus(kind: .unknown, label: "장 정보 없음", unavailable: true) }
-        let sessions = collect([cal?.previousBusinessDay, today, cal?.nextBusinessDay])
+        resolve(prepare(cal), now: now)
+    }
+
+    static func resolve(_ p: Prepared, now: Date) -> SessionStatus {
+        guard p.valid else { return SessionStatus(kind: .unknown, label: "장 정보 없음", unavailable: true) }
+        let sessions = p.sessions
 
         for (k, label, s, e) in sessions where now >= s && now < e {
             return SessionStatus(kind: k, label: label, detail: "종료 \(kst(e)) KST", countdown: countdown(e.timeIntervalSince(now) * 1000))
         }
-        if collect([today]).isEmpty {
-            return SessionStatus(kind: .holiday, label: "휴장", detail: "\(today.date ?? "") 미국 휴장")
+        if !p.todayHasSessions {
+            return SessionStatus(kind: .holiday, label: "휴장", detail: "\(p.todayDate) 미국 휴장")
         }
         if let next = sessions.filter({ $0.2 > now }).min(by: { $0.2 < $1.2 }) {
             return SessionStatus(kind: .closed, label: "장 마감", detail: "\(next.1) \(kst(next.2)) KST", countdown: countdown(next.2.timeIntervalSince(now) * 1000))
@@ -112,7 +131,8 @@ enum MarketMetrics {
 
 @MainActor
 final class MarketContextModel: ObservableObject {
-    @Published var calendar: MarketCalendarRaw?
+    @Published var calendar: MarketCalendarRaw? { didSet { prepared = MarketSession.prepare(calendar) } }
+    private(set) var prepared = MarketSession.prepare(nil)
     @Published var calendarError: String?
     @Published var warnings: [String] = []
     /// Nasdaq 거래정지 RSS — 종목별 최근 정지 1건(재개된 것 포함).
@@ -178,10 +198,8 @@ struct MarketContextView: View {
     @EnvironmentObject var portfolio: PortfolioStore
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { tl in
-            let session = MarketSession.resolve(ctx.calendar, now: tl.date)
-            content(session)
-        }
+        // 1초 틱은 카운트다운이 있는 행(장 상태·거래정지)에만 — 지표 칩 등은 데이터가 바뀔 때만 다시 계산한다.
+        content
         .onAppear { ctx.start() }
         .onDisappear { ctx.stop() }
         .task(id: chart.symbol) { await ctx.loadWarnings(chart.symbol) }
@@ -189,27 +207,31 @@ struct MarketContextView: View {
 
     private var holding: Holding? { portfolio.holdings.first { $0.symbol.uppercased() == chart.symbol } }
 
-    private func content(_ s: SessionStatus) -> some View {
+    private var content: some View {
         let price = order.currentPrice ?? chart.candles.last?.c
         let commission = order.commissionPct
         let day = [MarketMetrics.dayChange(prevClose: order.previousClose, price: price)]
             + MarketMetrics.dayPrice(candles: chart.candles, interval: chart.interval, price: price)
-        let detail: String = s.unavailable
-            ? (ctx.calendarError ?? "장 정보 불러오는 중…")
-            : [s.detail, s.countdown.map { "남은 \($0)" }].compactMap { $0 }.joined(separator: " · ")
-
         return VStack(alignment: .leading, spacing: 6) {
-            row("장 상태") {
-                Text(s.label).font(.system(size: 12).weight(.semibold)).foregroundStyle(sessionColor(s.kind))
-                Text(detail).font(.system(size: 12)).foregroundStyle(.secondary)
+            TimelineView(.periodic(from: .now, by: 1)) { tl in
+                let s = MarketSession.resolve(ctx.prepared, now: tl.date)
+                let detail: String = s.unavailable
+                    ? (ctx.calendarError ?? "장 정보 불러오는 중…")
+                    : [s.detail, s.countdown.map { "남은 \($0)" }].compactMap { $0 }.joined(separator: " · ")
+                row("장 상태") {
+                    Text(s.label).font(.system(size: 12).weight(.semibold)).foregroundStyle(sessionColor(s.kind))
+                    Text(detail).font(.system(size: 12)).foregroundStyle(.secondary)
+                }
             }
             row("당일·변동") { chips(day) }
             if let h = holding, h.quantity > 0 { row("보유 포지션") { chips(position(h, price: price, commission: commission)) } }
             if let h = ctx.halts[chart.symbol.uppercased()], h.isActive || isToday(h.haltedAt) {
-                row("거래정지") {
-                    Text(h.isActive ? "정지 중" : "재개됨")
-                        .font(.system(size: 12).weight(.semibold)).foregroundStyle(h.isActive ? Palette.up : .secondary)
-                    Text(haltDetail(h)).font(.system(size: 12)).foregroundStyle(.secondary)
+                TimelineView(.periodic(from: .now, by: h.isActive ? 1 : 3600)) { _ in
+                    row("거래정지") {
+                        Text(h.isActive ? "정지 중" : "재개됨")
+                            .font(.system(size: 12).weight(.semibold)).foregroundStyle(h.isActive ? Palette.up : .secondary)
+                        Text(haltDetail(h)).font(.system(size: 12)).foregroundStyle(.secondary)
+                    }
                 }
             }
             if !ctx.warnings.isEmpty {
