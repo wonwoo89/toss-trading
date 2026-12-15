@@ -174,7 +174,12 @@ struct CandleChartView: View {
                 if RenderMode.offscreen {
                     Canvas { ctx, size in draw(ctx, g, now: Date()) }
                 } else {
-                    TimelineView(.periodic(from: .now, by: 1)) { tl in Canvas { ctx, size in draw(ctx, g, now: tl.date) } }
+                    // 본 캔버스는 데이터·뷰포트가 바뀔 때만 다시 그린다. 1초 카운트다운은 작은 오버레이만 갱신.
+                    Canvas { ctx, size in draw(ctx, g, now: nil) }
+                    TimelineView(.periodic(from: .now, by: 1)) { tl in
+                        Canvas { ctx, size in drawCountdown(ctx, g, now: tl.date) }
+                    }
+                    .allowsHitTesting(false)
                 }
                 if interactive && !RenderMode.offscreen {
                     ChartInput(
@@ -248,7 +253,7 @@ struct CandleChartView: View {
 
     // MARK: 그리기
 
-    private func draw(_ ctx: GraphicsContext, _ g: ChartGeometry, now: Date) {
+    private func draw(_ ctx: GraphicsContext, _ g: ChartGeometry, now: Date?) {
         let size = g.size
         let candles = g.candles
         let up = Palette.up, down = Palette.down
@@ -309,8 +314,12 @@ struct CandleChartView: View {
         }
 
         // 시간 → 표시 인덱스(공백 채움 캔들 기준)
-        let idxOf: [Double: Int] = Dictionary(candles.enumerated().map { ($1.t, $0) }, uniquingKeysWith: { a, _ in a })
-        func px(_ t: Double) -> CGFloat? { idxOf[t].map { g.x(Double($0)) } }
+        // 매 프레임 전체 사전을 만들지 않도록 — 볼린저/슈퍼트렌드를 그릴 때만 처음 한 번 만든다.
+        var idxCache: [Double: Int]?
+        func px(_ t: Double) -> CGFloat? {
+            if idxCache == nil { idxCache = Dictionary(candles.enumerated().map { ($1.t, $0) }, uniquingKeysWith: { a, _ in a }) }
+            return idxCache![t].map { g.x(Double($0)) }
+        }
 
         // 볼린저밴드: 채움 + 상·하단(점선)·중간(실선)
         if store.showBollinger, store.bb.count >= 2 {
@@ -385,11 +394,7 @@ struct CandleChartView: View {
             hLine(ctx, y: ly, width: plotW, color: col.opacity(0.7), dash: [2, 3])
             tag(ctx, Fmt.price(last.c), y: ly, x: plotW, color: col)
             // 봉 마감 카운트다운(15분 이하 분봉) — 현재가 라벨 바로 아래에 같은 방향색으로
-            if let rem = remaining(last, now: now) {
-                let rect = CGRect(x: plotW, y: ly + 10, width: axisW - 2, height: 16)
-                ctx.fill(Path(roundedRect: rect, cornerRadius: 3), with: .color(col))
-                ctx.draw(Text(rem).font(.system(size: 12, weight: .medium).monospacedDigit()).foregroundColor(.white), at: CGPoint(x: rect.midX, y: rect.midY), anchor: .center)
-            }
+            if let now { drawCountdownPill(ctx, g, last: last, ly: ly, col: col, now: now) }
         }
 
         // 그림 — 시간·가격에 앵커링돼 팬/줌을 따라간다
@@ -502,6 +507,19 @@ struct CandleChartView: View {
         }
         draw(hiI, isHigh: true, color: up)
         draw(loI, isHigh: false, color: down)
+    }
+
+    /// 1초마다 갱신되는 봉 마감 카운트다운만 그리는 오버레이.
+    private func drawCountdown(_ ctx: GraphicsContext, _ g: ChartGeometry, now: Date) {
+        guard let last = g.candles.last, g.lo <= g.hi, last.c > g.pMin, last.c < g.pMax else { return }
+        drawCountdownPill(ctx, g, last: last, ly: g.y(last.c), col: last.isUp ? Palette.up : Palette.down, now: now)
+    }
+
+    private func drawCountdownPill(_ ctx: GraphicsContext, _ g: ChartGeometry, last: Candle, ly: CGFloat, col: Color, now: Date) {
+        guard let rem = remaining(last, now: now) else { return }
+        let rect = CGRect(x: g.plotW, y: ly + 10, width: ChartGeometry.axisW - 2, height: 16)
+        ctx.fill(Path(roundedRect: rect, cornerRadius: 3), with: .color(col))
+        ctx.draw(Text(rem).font(.system(size: 12, weight: .medium).monospacedDigit()).foregroundColor(.white), at: CGPoint(x: rect.midX, y: rect.midY), anchor: .center)
     }
 
     // MARK: Helpers

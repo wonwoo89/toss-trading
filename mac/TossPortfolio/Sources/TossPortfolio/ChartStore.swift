@@ -133,6 +133,15 @@ final class ChartStore: ObservableObject {
     }
 
     private static func merge(_ a: [Candle], _ b: [Candle]) -> [Candle] {
+        // 빠른 경로: 새 봉이 전부 기존 마지막 봉 이후(실시간 폴링)면 꼬리만 교체 — 전체 사전·정렬을 피한다.
+        let newer = b.sorted { $0.t < $1.t }
+        if let lastT = a.last?.t, let firstNew = newer.first?.t, firstNew >= lastT || a.isEmpty {
+            var out = a
+            while let l = out.last, l.t >= firstNew { out.removeLast() }
+            out.append(contentsOf: newer)
+            return out
+        }
+        if a.isEmpty { return newer }
         var map: [Double: Candle] = [:]
         for c in a { map[c.t] = c }
         for c in b { map[c.t] = c }   // 뒤에 오는 쪽(새 데이터)이 우선
@@ -192,11 +201,17 @@ final class ChartStore: ObservableObject {
         do {
             let r = try await client.fetchCandles(symbol: sym, interval: iv, count: 3, timeout: TossClient.pollTimeout)
             guard gen == generation else { return }
-            candles = Self.merge(candles, r.candles)
-            lastUpdate = Date(); pollError = nil
+            // 바뀐 게 없으면 대입하지 않는다 — @Published 발행·지표 재계산·화면 갱신을 모두 건너뛴다.
+            let merged = Self.merge(candles, r.candles)
+            if merged != candles { candles = merged }
+            // 갱신 시각은 2초 이상 지났을 때만 발행(지연 판정 기준은 5초) — 폴링마다 전체 화면이 다시 그려지는 것을 막는다.
+            let now = Date()
+            if lastUpdate.map({ now.timeIntervalSince($0) >= 2 }) ?? true { lastUpdate = now }
+            if pollError != nil { pollError = nil }
         } catch {
             guard gen == generation else { return }
-            pollError = error.localizedDescription   // 조용히 삼키지 않는다 — 헤더에 표시
+            let msg = error.localizedDescription
+            if pollError != msg { pollError = msg }   // 조용히 삼키지 않는다 — 헤더에 표시
         }
     }
 
