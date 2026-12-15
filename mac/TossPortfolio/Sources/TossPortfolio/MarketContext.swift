@@ -87,7 +87,7 @@ enum MarketMetrics {
         guard let pc = prevClose, pc > 0, let p = price else { return Metric(id: "day-change", label: "전일대비", value: "—", bias: .neutral) }
         let diff = p - pc, rate = diff / pc * 100
         // 토스 관례와 동일하게 금액 먼저, 등락률은 괄호 안에
-        return Metric(id: "day-change", label: "전일대비", value: "\(Fmt.signedPrice(diff)) (\(Fmt.signedPercent(rate: rate, amount: diff) ?? ""))",
+        return Metric(id: "day-change", label: "전일대비", value: "\(Fmt.signedPrice(diff)) (\(Fmt.signedPercent(percent: rate, amount: diff)))",
                       bias: rate > 0 ? .bullish : rate < 0 ? .bearish : .neutral)
     }
 
