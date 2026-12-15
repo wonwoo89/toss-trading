@@ -70,6 +70,15 @@ final class StockIndex: ObservableObject {
         saveCache()
     }
 
+    /// 인덱스(인기 티커 200개)에 없는 종목의 한글명을 한 번에 조회해 채운다(최근 목록용).
+    func resolveMissing(_ symbols: [String]) async {
+        let missing = Array(Set(symbols.map { $0.uppercased() }.filter { stocks[$0] == nil }))
+        guard !missing.isEmpty, let client else { return }
+        guard let fetched = try? await client.stocks(symbols: missing), !fetched.isEmpty else { return }
+        for st in fetched { stocks[st.symbol] = st }
+        saveCache()
+    }
+
     // MARK: Search
 
     private func looksLikeTicker(_ q: String) -> Bool {
@@ -123,20 +132,22 @@ struct RecentSearch: Codable, Identifiable, Equatable {
 final class RecentSearches: ObservableObject {
     @Published private(set) var entries: [RecentSearch]
     private static let key = "recentSearches"
-    private static let maxEntries = 10
+    private static let maxEntries = 100
 
     init() {
         let data = UserDefaults.standard.data(forKey: Self.key)
         entries = data.flatMap { try? JSONDecoder().decode([RecentSearch].self, from: $0) } ?? []
     }
 
-    /// 같은 심볼은 맨 앞으로 이동, 최대 10개. 이름 없이 재기록되면 기존 이름을 보존.
+    /// 같은 심볼은 맨 앞으로 이동, 최대 100개(검색창 칩은 앞 10개만 표시). 이름 없이 재기록되면 기존 이름을 보존.
     func add(_ symbol: String, name: String? = nil) {
         let up = symbol.uppercased()
         let prev = entries.first { $0.symbol == up }
         entries = Array(([RecentSearch(symbol: up, name: name ?? prev?.name)] + entries.filter { $0.symbol != up }).prefix(Self.maxEntries))
         save()
     }
+
+    func remove(_ symbol: String) { entries.removeAll { $0.symbol == symbol.uppercased() }; save() }
 
     func clear() { entries = []; save() }
 
