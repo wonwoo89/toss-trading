@@ -158,7 +158,7 @@ final class MarketContextModel: ObservableObject {
                     if let h = try? await TradeHalts.fetch() {
                         self?.halts = TradeHalts.latestBySymbol(h); self?.haltsUpdated = Date()
                     }
-                    try? await Task.sleep(nanoseconds: 30_000_000_000)   // 피드 ttl 1분 — 30초 주기
+                    try? await Task.sleep(nanoseconds: 20_000_000_000)   // 피드는 분당 1회 갱신(max-age=55) — 20초 주기
                 }
             }
         }
