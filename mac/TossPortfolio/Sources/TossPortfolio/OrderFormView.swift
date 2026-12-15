@@ -179,7 +179,7 @@ struct OrderFormView: View {
                 Text(m.currentPrice.map(Fmt.price) ?? "—").font(.system(size: 17).weight(.bold)).monospacedDigit()
                 if let cp = m.currentPrice, let pc = m.previousClose, pc > 0 {
                     let diff = cp - pc
-                    Text("\(Fmt.signedPrice(diff)) (\(Fmt.signedPercent(rate: diff / pc * 100, amount: diff) ?? ""))")
+                    Text("\(Fmt.signedPrice(diff)) (\(Fmt.signedPercent(percent: diff / pc * 100, amount: diff)))")
                         .font(.system(size: 12).monospacedDigit()).foregroundStyle(Palette.pl(diff))
                 } else {
                     Text("—").font(.system(size: 12)).foregroundStyle(.secondary)

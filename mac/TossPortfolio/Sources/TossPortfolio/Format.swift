@@ -37,6 +37,13 @@ enum Fmt {
         return String(format: "%@%.2f%%", sign, pct)
     }
 
+    /// 이미 % 단위인 값(예: 0.95 = 0.95%)용 — `signedPercent(rate:)` 의 '1 이하면 비율' 추정을 타지 않는다.
+    static func signedPercent(percent: Double, amount: Double? = nil) -> String {
+        let dir = amount ?? percent
+        let sign = dir > 0 ? "+" : dir < 0 ? "-" : "+"
+        return String(format: "%@%.2f%%", sign, abs(percent))
+    }
+
     static func profitLoss(amount: Double?, rate: Double?) -> String {
         if amount == nil && rate == nil { return "—" }
         let a = signedUsd(amount)
