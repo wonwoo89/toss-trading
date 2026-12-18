@@ -1125,14 +1125,8 @@ export function CandleChart({
           priceLine?.applyOptions({ price: line?.price ?? session.startPrice });
           return;
         }
-        const ok = window.confirm(
-          `${line.side === 'BUY' ? '매수' : '매도'} 지정가를 $${revised}로 정정할까요? (기존 주문 취소 후 재주문)`
-        );
-        if (ok) {
-          onReviseOrderRef.current?.(line, revised as number);
-        } else {
-          priceLine?.applyOptions({ price: line.price });
-        }
+        // 확인 창 없이 바로 정정(기존 주문 취소 후 재주문).
+        onReviseOrderRef.current?.(line, revised as number);
         return;
       }
 
