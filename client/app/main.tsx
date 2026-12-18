@@ -13,7 +13,7 @@ import App from './App.tsx';
 
 applyTheme(getInitialTheme());
 
-// WASM 지표 커널(Bollinger·ATR) 등록 — 차트 오버레이·백테스트·AI 판단 페이로드가 사용.
+// WASM 지표 커널(Bollinger·ATR) 등록 — 차트 오버레이(볼린저·슈퍼트렌드)가 사용.
 // init 완료 전에는 래퍼가 null 을 돌려줘 JS 로 폴백하므로 기다리지 않고 등록한다.
 setIndicatorBackend({
   bollingerWindows: bollingerWindowsWasm,

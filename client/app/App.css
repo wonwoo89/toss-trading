@@ -11,7 +11,7 @@
 }
 
 /* 데스크톱: 상단 헤더를 항상 보이도록 sticky 고정.
-   (/server-ai·백테스트·포트폴리오 등 스크롤되는 화면에서만 효과) */
+   (포트폴리오 등 스크롤되는 화면에서만 효과) */
 @media (min-width: 1101px) {
   .header {
     position: sticky;
@@ -82,7 +82,6 @@ textarea {
   gap: 0.5rem;
   flex-shrink: 0;
 }
-
 
 .brand {
   display: flex;
@@ -287,7 +286,6 @@ textarea {
   justify-content: flex-end;
 }
 
-
 .stat {
   display: flex;
   flex-direction: column;
@@ -400,7 +398,6 @@ textarea {
   pointer-events: none;
 }
 
-
 .stock-holding-summary {
   display: flex;
   align-items: flex-end;
@@ -475,7 +472,6 @@ textarea {
   font-size: 0.85rem;
 }
 
-
 .open-orders-panel .panel-title h2 {
   margin: 0;
   font-size: 0.95rem;
@@ -489,7 +485,6 @@ textarea {
   gap: 0.5rem;
 }
 
-/* ── 보유 종목 AI 브리핑 — 헤더 버튼 + 모달 콘텐츠 ── */
 /* 타이틀 옆 버튼 그룹 — 세로 중앙 정렬로 h2 와 나란히 */
 .panel-title__group {
   display: inline-flex;
@@ -497,141 +492,14 @@ textarea {
   gap: 0.5rem;
   min-width: 0;
 }
-.portfolio-briefing-btn {
-  border: none;
-  background: var(--bg-subtle);
-  color: var(--accent, #3182f6);
-  font-size: 0.72rem;
-  font-weight: 700;
-  padding: 0.25rem 0.55rem;
-  border-radius: 999px;
-  cursor: pointer;
-  flex: 0 0 auto;
-}
-.market-briefing__toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.6rem;
-  margin-bottom: 0.7rem;
-}
+
 /* .ui-typo { margin:0 } (뒤 선언)보다 우선하도록 모달 스코프로 특정성 확보 */
-.market-briefing-modal .market-briefing__overall {
-  /* 종합 요약과 아래(칩·카드) 사이 여유 간격 */
-  margin: 0 0 1.5rem;
-  line-height: 1.6;
-  padding: 0.8rem 0.9rem;
-  border-radius: 10px;
-  background: var(--bg-subtle);
-}
 
 /* 종목 필터 칩 — 판단 로그 패널과 동일한 사용성(전체/종목) */
-.market-briefing__filter {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  margin-bottom: 1rem;
-}
-.market-briefing__list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.9rem;
-}
-.market-briefing__item {
-  border: 1px solid var(--border-subtle);
-  border-radius: 12px;
-  padding: 0.7rem 0.8rem;
-}
-.market-briefing__symbol {
-  margin: 0 0 0.3rem;
-  font-weight: 700;
-}
-.market-briefing__summary {
-  margin: 0 0 0.45rem;
-  line-height: 1.55;
-  color: var(--text-primary);
-}
-.market-briefing__news {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-}
-.market-briefing__news-title {
-  line-height: 1.45;
-}
-.market-briefing__news-note {
-  margin: 0.1rem 0 0 0;
-  line-height: 1.4;
-}
-.market-briefing__impact {
-  display: inline-block;
-  margin-right: 0.35rem;
-  padding: 0.05rem 0.4rem;
-  border-radius: 999px;
-  font-size: 0.68rem;
-  font-weight: 700;
-  background: var(--bg-subtle);
-  color: var(--text-secondary);
-}
-.market-briefing__impact.is-positive {
-  background: color-mix(in srgb, var(--color-up) 14%, transparent);
-  color: var(--color-up);
-}
-.market-briefing__impact.is-negative {
-  background: color-mix(in srgb, var(--color-down) 14%, transparent);
-  color: var(--color-down);
-}
 
 /* 종목별 시황 분석 블록 */
-.market-briefing__analysis-actions {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 0.5rem;
-}
-.market-briefing__analysis {
-  margin-top: 0.5rem;
-  padding: 0.7rem 0.8rem;
-  border-radius: 10px;
-  background: var(--bg-subtle);
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-.market-briefing-modal .market-briefing__analysis-text {
-  margin: 0;
-  line-height: 1.6;
-}
-.market-briefing__stance {
-  align-self: flex-start;
-  padding: 0.1rem 0.55rem;
-  border-radius: 999px;
-  font-weight: 700;
-  background: var(--bg-base);
-  color: var(--text-secondary);
-}
-.market-briefing__stance.is-bullish {
-  background: color-mix(in srgb, var(--color-up) 14%, transparent);
-  color: var(--color-up);
-}
-.market-briefing__stance.is-bearish {
-  background: color-mix(in srgb, var(--color-down) 14%, transparent);
-  color: var(--color-down);
-}
-.market-briefing__drivers {
-  margin: 0;
-  padding-left: 1.1rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-}
 
-/* ── 누적 주문내역 모달 — backtest-modal 프레임 재사용 + 기간 칩/리스트/더보기 ── */
+/* ── 누적 주문내역 모달 — app-modal 프레임 재사용 + 기간 칩/리스트/더보기 ── */
 .order-history-modal__filters {
   display: flex;
   flex-wrap: wrap;
@@ -647,7 +515,6 @@ textarea {
   justify-content: center;
   padding-top: 0.7rem;
 }
-
 
 .open-orders-panel__body {
   padding-top: 0.15rem;
@@ -781,11 +648,9 @@ textarea {
   color: var(--text-primary);
 }
 
-
 /* 모바일 전용 섹션(자산 카드·검색·설정 탭 콘텐츠)은 데스크톱/태블릿(>1100px)에서 렌더되지
    않아야 한다 — 레이아웃 고정 후 항상 마운트되므로 기본 숨김, 모바일 미디어에서 탭별 표시. */
 .mobile-assets-extras,
-.mobile-serverai-panel,
 .mobile-settings-panel {
   display: none;
 }
@@ -1002,7 +867,7 @@ textarea {
   color: var(--text-secondary);
   font-weight: 600;
 }
-/* 특정성(0,2,0): .order-form label / .backtest-controls label 등의 column 강제(0,1,1)를 이긴다 */
+/* 특정성(0,2,0): .order-form label 등의 column 강제(0,1,1)를 이긴다 */
 .ui-textfield .ui-textfield__box {
   box-sizing: border-box;
   display: flex;
@@ -1199,15 +1064,13 @@ textarea {
 }
 
 .trading-layout:not(.trading-layout--portfolio-only) .portfolio-sidebar__holdings,
-.trading-layout--portfolio-only .portfolio-sidebar__holdings,
-.server-ai-layout .portfolio-sidebar__holdings {
+.trading-layout--portfolio-only .portfolio-sidebar__holdings {
   flex: unset;
   min-height: 0;
 }
 
 .trading-layout:not(.trading-layout--portfolio-only) .portfolio-sidebar .open-orders-panel,
-.trading-layout--portfolio-only .portfolio-sidebar .open-orders-panel,
-.server-ai-layout .portfolio-sidebar .open-orders-panel {
+.trading-layout--portfolio-only .portfolio-sidebar .open-orders-panel {
   flex: unset;
   min-height: 0;
   max-height: none;
@@ -1249,7 +1112,6 @@ textarea {
   align-items: flex-end;
   text-align: right;
 }
-
 
 .stat__amount {
   font-size: 1.35rem;
@@ -1338,7 +1200,6 @@ textarea {
   color: var(--color-down);
 }
 
-
 /* 국내주식 조회 전용 안내 (비 USD 종목에서 주문 UI 대신 노출) */
 .order-form__readonly-notice {
   margin: 0.75rem 0 0;
@@ -1348,7 +1209,6 @@ textarea {
   background: var(--surface-muted, rgba(127, 127, 127, 0.06));
   line-height: 1.45;
 }
-
 
 .portfolio-holdings-list {
   margin: 0 -8px;
@@ -1552,7 +1412,6 @@ textarea {
   font-weight: 600;
 }
 
-
 .price-meta {
   display: inline-flex;
   align-items: center;
@@ -1740,7 +1599,7 @@ body.is-row-resizing {
     grid-column: 1;
     grid-row: 1;
   }
-  /* 1행(차트 셀) 내부: 50dvh 고정 차트가 셀을 다 먹어 자동매매·마켓정보가 밀려나던 문제 —
+  /* 1행(차트 셀) 내부: 50dvh 고정 차트가 셀을 다 먹어 마켓정보가 밀려나던 문제 —
      차트는 남는 공간을 유연하게 쓰고, 아래 정보 영역은 셀의 최대 45%에서 내부 스크롤로 항상 보이게. */
   .trading-layout:not(.trading-layout--portfolio-only) .chart-panel {
     flex: 1 1 0;
@@ -1787,9 +1646,7 @@ body.is-row-resizing {
     flex: 1 1 0;
     min-width: 0;
     min-height: 0;
-    /* 하단 중앙 플로팅 내비(DesktopNav)가 주문 버튼을 가리지 않게 주문폼만 띄운다.
-       호가는 예외 — 화면 하단까지 꽉 채움. */
-    height: calc(100% - 64px);
+    height: 100%;
     overflow-y: auto;
   }
   /* 세로 분할 리사이즈 핸들 — 가로 5:5 고정 배치가 되어 불필요 */
@@ -2159,7 +2016,6 @@ body.is-row-resizing {
   gap: 0.5rem;
 }
 
-
 .chart-interval {
   flex: 0 0 auto;
   background: var(--bg-input);
@@ -2176,7 +2032,6 @@ body.is-row-resizing {
   background: var(--bg-panel);
   color: var(--text-primary);
 }
-
 
 .market-context {
   flex-shrink: 0;
@@ -2397,25 +2252,10 @@ body.is-row-resizing {
   color: var(--color-down);
 }
 
-
 .stock-label {
   display: inline-flex;
   align-items: baseline;
   gap: 0.4rem;
-}
-
-/* AI 자동매매 실행 중 ★ — 티커명 좌상단에 겹쳐 붙는 소형 뱃지 */
-.stock-label--starred {
-  position: relative;
-}
-.stock-label__star {
-  position: absolute;
-  top: -0.45em;
-  left: -0.62em;
-  font-size: 0.62em;
-  line-height: 1;
-  color: var(--accent, #3182f6);
-  pointer-events: none;
 }
 
 .stock-label--heading {
@@ -2598,7 +2438,6 @@ body.is-row-resizing {
   font-size: 0.85rem;
 }
 
-
 /* 공통 체크박스 컴포넌트 — .order-form label 등의 column 강제(!important 로 상쇄)를 이기고
    박스·라벨을 한 줄 중앙 정렬(수직 정렬 어긋남 방지). */
 .ui-checkbox {
@@ -2743,14 +2582,12 @@ input[type='checkbox']:focus-visible {
   font-weight: 600;
 }
 
-
 .segmented .active.sell {
   background: var(--color-down-bg-selected);
   color: var(--color-down);
   box-shadow: var(--btn-selected-shadow);
   font-weight: 600;
 }
-
 
 /* 직접 매수/매도 실행 버튼 (사용자가 입력한 수량·가격으로 주문) */
 .order-manual-actions {
@@ -2924,185 +2761,19 @@ input[type='checkbox']:focus-visible {
   color: var(--text-muted);
 }
 
-/* 자동매매 래퍼 — 차트 아래(below-info) 상주. */
-.market-auto-trade {
-  margin: 0.25rem 0 0.5rem;
-}
-
-/* 자동매매 패널 (드라이런/세미오토/오토) — 보더리스 카드 */
-.auto-trade {
-  margin-top: 0.75rem;
-  padding: 0.6rem 0.75rem;
-  border: none;
-  border-radius: 12px;
-  background: var(--bg-subtle);
-}
-.auto-trade.is-active {
-  background: color-mix(in srgb, var(--accent, #3182f6) 7%, transparent);
-}
-.auto-trade__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  flex-wrap: wrap;
-}
-.auto-trade__title {
-  font-size: 0.8rem;
-  font-weight: 700;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-}
 /* '?' 설명 툴팁 */
-.auto-trade__help {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-}
-.auto-trade__help-trigger {
-  width: 16px;
-  height: 16px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  border: 1px solid var(--border-subtle);
-  border-radius: 999px;
-  font-size: 0.62rem;
-  font-weight: 700;
-  line-height: 1;
-  color: var(--text-secondary);
-  background: var(--bg-subtle);
-  cursor: help;
-}
+
 /* 위치(position:fixed; top/left/width)는 JS 인라인 스타일로 지정 — order-column 의
    overflow:hidden 에 잘리지 않게 뷰포트 기준으로 띄운다. */
-.auto-trade__tip {
-  z-index: 300;
-  padding: 0.55rem 0.65rem;
-  border-radius: 8px;
-  border: 1px solid var(--border-default);
-  background: var(--bg-panel);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
-  font-size: 0.7rem;
-  font-weight: 400;
-  line-height: 1.55;
-  color: var(--text-secondary);
-  white-space: normal;
-}
-.auto-trade__tip b {
-  color: var(--text-primary);
-}
 
 /* 모드 세그먼티드 컨트롤 (하나로 합쳐진 레이아웃) */
-/* 자동매매 모드는 ui-segmented 컴포넌트 사용 — 좁은 패널에 맞게 아이템만 컴팩트하게 */
-.auto-trade__modes .ui-segmented__item {
-  padding: 0.22rem 0.5rem;
-  font-size: 0.7rem;
-}
-.auto-trade__paused {
-  margin: 0.4rem 0 0;
-  padding: 0.3rem 0.45rem;
-  border-radius: 6px;
-  font-size: 0.7rem;
-  color: var(--color-down);
-  background: color-mix(in srgb, var(--color-down) 12%, transparent);
-}
-.auto-trade__mobile-hint {
-  margin: 0.4rem 0 0;
-  padding: 0.4rem 0.5rem;
-  border-radius: 6px;
-  font-size: 0.7rem;
-  line-height: 1.45;
-  color: var(--text-secondary);
-  background: color-mix(in srgb, var(--accent, #3182f6) 10%, transparent);
-}
-.auto-trade__ai {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.4rem;
-  margin: 0.4rem 0 0;
-  padding: 0.4rem 0.5rem;
-  border-radius: 6px;
-  font-size: 0.72rem;
-  line-height: 1.45;
-  background: color-mix(in srgb, var(--accent, #3182f6) 8%, transparent);
-}
-.auto-trade__ai-head {
-  font-weight: 600;
-  color: var(--text-secondary);
-}
-.auto-trade__ai-decision.is-buy {
-  color: var(--color-up);
-}
-.auto-trade__ai-decision.is-sell {
-  color: var(--color-down);
-}
-.auto-trade__ai-decision.is-hold,
-.auto-trade__ai-decision.is-fallback {
-  color: var(--text-secondary);
-}
-/* 로그 보기 → AI 매매 페이지 이동 버튼 (차트 영역 로그 목록 대체) */
-.auto-trade__logs-link {
-  margin-top: 0.35rem;
-  display: flex;
-  justify-content: flex-end;
-}
 /* 일일 실현 손익 표시 — 한도 도달 시 경고색 */
-.auto-trade__daily-pnl {
-  margin: 0.35rem 0 0;
-  font-size: 0.7rem;
-  color: var(--text-secondary);
-}
-.auto-trade__daily-pnl.is-limit {
-  color: var(--color-down);
-  font-weight: 600;
-}
-.auto-trade__controls {
-  margin-top: 0.5rem;
-}
-/* 자동매매 설정 필드 — ui-textfield(라벨 위·박스 아래) 기반. 3열 그리드로 정렬. */
+
 /* 5개 설정 필드를 한 줄에 흘려 배치 — 넓은 화면은 1행, 좁아지면 자연스럽게 줄바꿈.
    값이 1~3자리 숫자뿐이라 필드 폭은 92px 로 고정. */
-.auto-trade__controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.6rem 0.5rem;
-  align-items: end;
-}
-.auto-trade__controls .auto-trade__field {
-  flex: 0 0 auto;
-  width: 92px;
-}
+
 /* 모바일: 일손실을 제외한 3개(목표/손절/트레일링)가 한 줄에 들어가게
    폭을 1/3 로 축소하고, 일손실은 다음 줄 전체 폭으로 배치한다. */
-@media (max-width: 640px) {
-  .auto-trade__controls .auto-trade__field {
-    width: calc((100% - 1rem) / 3);
-  }
-  .auto-trade__controls .auto-trade__field--daily {
-    width: 100%;
-  }
-}
-.auto-trade__controls .ui-textfield__box {
-  width: 100%;
-}
-.auto-trade .auto-trade__field {
-  min-width: 0;
-}
-.auto-trade__log {
-  list-style: none;
-  margin: 0.55rem 0 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  max-height: 180px;
-  overflow-y: auto;
-}
-
 
 .order-price-modes,
 .order-quantity-percents,
@@ -3149,7 +2820,6 @@ input[type='checkbox']:focus-visible {
   color: var(--text-secondary);
   white-space: nowrap;
 }
-
 
 .error-text {
   margin: 0;
@@ -3275,7 +2945,6 @@ input[type='checkbox']:focus-visible {
   .order-form__section input {
     margin-bottom: 8px;
   }
-
 
   .trading-layout:not(.trading-layout--portfolio-only) .trading-layout__main {
     grid-template-columns: 1fr;
@@ -3426,19 +3095,10 @@ input[type='checkbox']:focus-visible {
     flex-shrink: 0;
   }
 
-  .market-auto-trade {
-    padding: 0; /* 레이아웃(.app) 좌우 패딩만 사용 — 아래 지표 행들과 라인 일치 */
-  }
+  
   /* 모바일: 카드 인셋 제거 — 아래 지표 행들과 같은 폭으로 넓게 사용 */
-  .market-auto-trade .auto-trade {
-    margin-top: 0.4rem;
-    padding: 0.4rem 0 0.6rem;
-    border-radius: 0;
-    background: transparent;
-  }
-  .market-auto-trade .auto-trade.is-active {
-    background: transparent;
-  }
+  
+  
 
   /* 모바일 차트/시그널/지표 영역 상단 여백 통일 (이전 추가 여백 설정의 들쭉날쭉 해결) */
   .chart-panel,
@@ -3467,7 +3127,6 @@ input[type='checkbox']:focus-visible {
     padding: 1rem !important;
     backdrop-filter: blur(8px) !important;
   }
-
 
   /* 헤더 모바일: 브랜드 그룹(좌측)에서 앱이름 좌 / 검색+테마 우 */
   .header {
@@ -3607,225 +3266,10 @@ input[type='checkbox']:focus-visible {
   }
 }
 
-/* ===== 백테스트 페이지 ===== */
-/* (헤더의 백테스트/백그라운드 AI 링크는 하단 내비게이션(DesktopNav)으로 이동해 제거됨) */
-
 /* ===== 데스크톱 플로팅 하단 내비게이션 — 화면 하단 중앙 필(pill) ===== */
-.desktop-nav {
-  display: none; /* 모바일(≤1100px)은 MobileTabBar 사용 */
-}
-
-@media (min-width: 1101px) {
-  .desktop-nav {
-    position: fixed;
-    bottom: 16px;
-    left: 50%;
-    transform: translateX(-50%);
-    z-index: 320; /* 모바일 탭바(310)와 동급 — 모달(400+)보다는 아래 */
-    display: flex;
-    gap: 4px;
-    padding: 6px;
-    border-radius: 999px;
-    border: 1px solid var(--border-subtle);
-    /* 반투명 + 블러 — 뒤 콘텐츠 위에 떠 있는 느낌 */
-    background: color-mix(in srgb, var(--bg-base) 68%, transparent);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
-    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.4), 0 4px 12px rgba(0, 0, 0, 0.25);
-  }
-
-  .desktop-nav__item {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.45rem;
-    padding: 0.5rem 0.95rem;
-    border: none;
-    border-radius: 999px;
-    background: transparent;
-    color: var(--text-secondary);
-    cursor: pointer;
-    white-space: nowrap;
-    transition: background 0.15s ease, color 0.15s ease;
-  }
-
-  .desktop-nav__item:hover {
-    color: var(--text-primary);
-    background: var(--bg-subtle);
-  }
-
-  .desktop-nav__item.is-active {
-    color: #fff;
-    background: var(--accent, #3182f6);
-  }
-}
-
-/* (백테스트 독립 페이지는 제거 — 아래 스타일은 차트 '백테스트' 모달이 사용) */
-
-.backtest-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 0.6rem 0.8rem;
-  padding: 0.9rem 1rem;
-}
-
-.backtest-controls label {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  font-size: 0.72rem;
-  color: var(--text-secondary);
-}
-
-.backtest-controls select {
-  box-sizing: border-box;
-  height: var(--control-height);
-  width: 6.5rem;
-  padding: 0 0.5rem;
-  border-radius: 8px;
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-input);
-  color: var(--text-primary);
-}
-.backtest-controls .ui-textfield {
-  width: 8rem;
-}
-
-.backtest-controls input[type='number'],
-.backtest-controls input[inputmode='decimal'],
-.backtest-controls input[inputmode='numeric'] {
-  width: 5rem;
-}
-
-.backtest-run {
-  box-sizing: border-box;
-  height: 2.4rem;
-  padding: 0 1.1rem;
-  border-radius: 8px;
-  border: 1px solid transparent;
-  background: var(--accent, #863bff);
-  color: #fff;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.backtest-run:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.backtest-summary {
-  padding: 0.9rem 1rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-}
-
-.backtest-summary__meta {
-  font-size: 0.72rem;
-  color: var(--text-muted);
-}
-
-.backtest-strategy {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1.2rem;
-}
-
-.backtest-stat {
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-}
-
-.backtest-stat__label {
-  font-size: 0.68rem;
-  color: var(--text-secondary);
-}
-
-.backtest-stat strong {
-  font-size: 1.05rem;
-}
-
-.backtest-equity {
-  width: 100%;
-  height: 120px;
-  display: block;
-}
-
-.backtest-equity__zero {
-  stroke: var(--border-default);
-  stroke-width: 1;
-  stroke-dasharray: 3 3;
-}
-
-.backtest-equity__line {
-  fill: none;
-  stroke-width: 1.5;
-  vector-effect: non-scaling-stroke;
-}
-
-.backtest-equity__line.pos {
-  stroke: var(--color-up);
-}
-
-.backtest-equity__line.neg {
-  stroke: var(--color-down);
-}
-
-.backtest-note {
-  margin: 0;
-  font-size: 0.68rem;
-  line-height: 1.5;
-}
-
-.backtest-table-wrap {
-  padding: 0.5rem 1rem 0.9rem;
-}
-
-.backtest-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.82rem;
-}
-
-.backtest-table th,
-.backtest-table td {
-  text-align: right;
-  padding: 0.45rem 0.4rem;
-  border-bottom: 1px solid var(--border-subtle);
-}
-
-.backtest-table th:first-child,
-.backtest-table td:first-child,
-.backtest-table th:nth-child(2),
-.backtest-table td:nth-child(2) {
-  text-align: left;
-}
-
-.backtest-table th {
-  color: var(--text-secondary);
-  font-weight: 600;
-  font-size: 0.72rem;
-}
-
-.backtest-pos {
-  color: var(--color-up);
-}
-
-.backtest-neg {
-  color: var(--color-down);
-}
-
-/* 패널 컨테이너(백테스트 모달) */
-.backtest-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 0.85rem;
-}
 
 /* 차트 툴바의 '백테스트' 버튼 */
-.chart-backtest-btn {
+.chart-toggle-btn {
   flex: 0 0 auto;
   padding: 0.25rem 0.55rem;
   border-radius: 8px;
@@ -3837,18 +3281,18 @@ input[type='checkbox']:focus-visible {
   white-space: nowrap;
   transition: background-color 0.12s ease, color 0.12s ease;
 }
-.chart-backtest-btn:hover {
+.chart-toggle-btn:hover {
   background: var(--bg-hover);
   color: var(--text-primary);
 }
 
-.chart-backtest-btn:hover {
+.chart-toggle-btn:hover {
   color: var(--text-primary);
   border-color: var(--border-default);
 }
 
 /* 백테스트 모달 */
-.backtest-modal__overlay {
+.app-modal__overlay {
   position: fixed;
   inset: 0;
   z-index: 400;
@@ -3859,7 +3303,7 @@ input[type='checkbox']:focus-visible {
   padding: 1rem;
 }
 
-.backtest-modal {
+.app-modal {
   width: 100%;
   max-width: 740px;
   max-height: 90vh;
@@ -3872,7 +3316,7 @@ input[type='checkbox']:focus-visible {
   overflow: hidden;
 }
 
-.backtest-modal__head {
+.app-modal__head {
   flex: 0 0 auto;
   display: flex;
   align-items: center;
@@ -3882,12 +3326,12 @@ input[type='checkbox']:focus-visible {
   border-bottom: 1px solid var(--border-subtle);
 }
 
-.backtest-modal__title {
+.app-modal__title {
   margin: 0;
   font-size: 1rem;
 }
 
-.backtest-modal__close {
+.app-modal__close {
   flex: 0 0 auto;
   width: 2rem;
   height: 2rem;
@@ -3901,11 +3345,11 @@ input[type='checkbox']:focus-visible {
   line-height: 1;
 }
 
-.backtest-modal__close:hover {
+.app-modal__close:hover {
   color: var(--text-primary);
 }
 
-.backtest-modal__body {
+.app-modal__body {
   flex: 1 1 auto;
   overflow-y: auto;
   padding: 1rem;
@@ -3913,11 +3357,11 @@ input[type='checkbox']:focus-visible {
 }
 
 @media (max-width: 1100px) {
-  .backtest-modal__overlay {
+  .app-modal__overlay {
     padding: 0;
   }
 
-  .backtest-modal {
+  .app-modal {
     max-width: 100%;
     max-height: 100vh;
     height: 100vh;
@@ -3925,7 +3369,7 @@ input[type='checkbox']:focus-visible {
     border: none;
   }
 
-  .backtest-modal__head {
+  .app-modal__head {
     padding-top: calc(0.8rem + env(safe-area-inset-top));
   }
 }
@@ -4049,7 +3493,7 @@ input[type='checkbox']:focus-visible {
   --mobile-tab-bar-bottom: max(calc(env(safe-area-inset-bottom) - 6px), 8px);
 }
 
-/* 하단 탭바 — 데스크톱(DesktopNav)과 동일한 플로팅 스타일(블러·그림자·라운드)이되,
+/* 하단 탭바 — 플로팅 스타일(블러·그림자·라운드),
    좌우는 full width(플로팅 간격 10px 만 남김). */
 .mobile-tab-bar {
   position: fixed;
@@ -4103,9 +3547,6 @@ input[type='checkbox']:focus-visible {
     top: env(safe-area-inset-top);
   }
 
-  /* ── v2: 하단 탭 구조 ──
-     탭별로 영역을 표시/숨김만 한다(컴포넌트는 유지 → 폴링·자동매매·차트 상태 보존). */
-
   /* 플로팅 탭바(약 61px + 하단 오프셋)에 콘텐츠가 가리지 않게 하단 여백 확보 */
   .trading-layout.layout-v2 {
     padding-bottom: calc(74px + var(--mobile-tab-bar-bottom));
@@ -4144,12 +3585,10 @@ input[type='checkbox']:focus-visible {
     height: 50dvh;
     min-height: 300px;
     max-height: none;
-    /* 차트↔자동매매 간격 축소: 레이아웃 flex gap(16px)을 음수 마진으로 상쇄(주문 탭과 동일 기법) */
+    /* 차트↔하단 정보 간격 축소: 레이아웃 flex gap(16px)을 음수 마진으로 상쇄(주문 탭과 동일 기법) */
     margin-bottom: -10px;
   }
-  .trading-layout.layout-v2--tab-chart .market-auto-trade {
-    margin-top: 0;
-  }
+  
   .trading-layout.layout-v2--tab-chart .market-panel__below-info {
     display: block;
   }
@@ -4296,7 +3735,6 @@ input[type='checkbox']:focus-visible {
     border-radius: 0;
   }
 
-
   /* 자산 탭 */
   .trading-layout.layout-v2--tab-assets .portfolio-sidebar {
     display: flex;
@@ -4319,10 +3757,7 @@ input[type='checkbox']:focus-visible {
     display: none;
     order: 5; /* portfolio-sidebar(5)와 동급 — DOM 이 앞이라 위에 배치 */
   }
-  .trading-layout.layout-v2 .mobile-serverai-panel {
-    display: none;
-    order: 8;
-  }
+  
   .trading-layout.layout-v2 .mobile-settings-panel {
     display: none;
     order: 9;
@@ -4332,7 +3767,6 @@ input[type='checkbox']:focus-visible {
   .trading-layout.layout-v2--tab-assets .mobile-assets-extras {
     display: block;
   }
-
 
   /* 최근 검색 이력 — 칩 나열, 탭하면 주문 화면으로 */
   .recent-searches {
@@ -4368,12 +3802,6 @@ input[type='checkbox']:focus-visible {
     text-overflow: ellipsis;
     display: inline-block;
     vertical-align: bottom;
-  }
-
-  /* AI 봇 탭: 백그라운드 AI 매매 임베드 */
-  .trading-layout.layout-v2--tab-ai .mobile-serverai-panel {
-    display: block;
-    padding-top: 0.25rem;
   }
 
   /* 설정 탭 */
@@ -4518,744 +3946,56 @@ input[type='checkbox']:focus-visible {
   }
 }
 
-/* ── 서버 AI 매매 페이지 ─────────────────────────────────────────────
-   백그라운드 엔진(드라이런) 관리·모니터링. 백테스트 페이지와 같은 좁은 단일 컬럼. */
-/* AI 매매 독립 페이지 레이아웃 — 본문(좌) + 포트폴리오 사이드바(우, 데스크톱) */
-.server-ai-layout {
-  display: flex;
-  align-items: flex-start;
-  gap: 1.25rem;
-  /* margin:auto(가로 중앙)가 flex 컨테이너의 stretch 를 무효화해 fit-content 로
-     줄어들지 않도록 폭을 명시한다. */
-  width: 100%;
-  max-width: 1140px;
-  margin: 0 auto;
-  padding-bottom: 5.5rem; /* 하단 플로팅 내비 여백 */
-}
-.server-ai-layout .server-ai-page {
-  flex: 1 1 auto;
-  min-width: 0;
-  margin: 0;
-  /* 타이틀/인트로 제거 후 사이드바와 같은 높이(헤더 바로 아래)에서 시작 */
-  padding-top: 0;
-  padding-bottom: 0;
-}
-.server-ai-layout .portfolio-sidebar {
-  flex: 0 0 var(--portfolio-sidebar-width);
-  width: var(--portfolio-sidebar-width);
-}
 /* 데스크톱: sticky 헤더(높이 + 하단 여백) 아래로 사이드바 sticky 오프셋을 내리고,
    투자 탭과 동일한 3행 그리드(요약 / 보유 종목(가변·내부 스크롤) / 미체결(하단 고정))로
    렌더링해 두 페이지의 우측 영역 UI 를 완전히 일치시킨다.
    (투자 탭은 컬럼 높이가 고정이라 height:100% — 여기는 페이지가 스크롤되므로
     sticky + 뷰포트 기준 height 로 같은 프레임을 만든다) */
-@media (min-width: 1101px) {
-  .server-ai-layout .portfolio-sidebar {
-    top: calc(var(--header-height) + 1.5rem + env(safe-area-inset-top));
-    display: grid;
-    grid-template-rows: auto minmax(0, 1fr) minmax(120px, min(220px, 30vh));
-    /* 하단 1rem 여백 포함(투자 탭과 동일한 프레임) */
-    height: calc(100vh - var(--header-height) - 3.5rem - env(safe-area-inset-top));
-    max-height: none;
-    overflow: hidden;
-  }
-}
+
 /* 데스크톱 전용 — 좁은 화면(≤1100px)에서는 사이드바 숨김(모바일은 임베드 탭 사용) */
-@media (max-width: 1100px) {
-  .server-ai-layout {
-    display: block;
-  }
-  .server-ai-layout .portfolio-sidebar {
-    display: none;
-  }
-}
-
-.server-ai-page {
-  max-width: 760px;
-  margin: 0 auto;
-  padding: 0.5rem 0 2rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.85rem;
-}
-
-/* AI 매매 3열 배치 래퍼 — 기본(모바일/임베드/좁은 화면)은 세로 스택 */
-.server-ai-columns,
-.server-ai-columns__main {
-  display: flex;
-  flex-direction: column;
-  gap: 0.85rem;
-  min-width: 0;
-}
 
 /* 데스크톱(독립 페이지): 좌(백그라운드 설정+단일종목) | 중(판단 로그) | 우(포트폴리오 사이드바) */
 @media (min-width: 1101px) {
-  .server-ai-layout {
-    max-width: 1560px;
-  }
-  .server-ai-layout .server-ai-page {
-    max-width: none;
-  }
-  .server-ai-layout .server-ai-columns {
-    flex-direction: row;
-    align-items: flex-start;
-    gap: 1.25rem;
-  }
-  /* 종목 설정 열 — 단일 컬럼(760px)보다 좁게. 좁은 데스크톱에서는 로그 열 확보를 위해 수축 허용.
-     '활성 종목' 등 상태 dl 타이틀이 줄바꿈되지 않는 폭(29rem)으로 소폭 확대. */
-  .server-ai-layout .server-ai-columns__main {
-    flex: 0 1 29rem;
-    min-width: 22.5rem;
-  }
+  
+  
+  
   /* 판단 로그 열 — 사이드바처럼 헤더 아래~화면 하단까지 고정(sticky)하고 내부 스크롤.
      페이지 스크롤은 좌측(설정+단일종목) 열만 담당한다. */
-  .server-ai-layout .server-ai-columns__logs {
-    flex: 1 1 0;
-    min-width: 0;
-    position: sticky;
-    top: calc(var(--header-height) + 1.5rem + env(safe-area-inset-top));
-    height: calc(100vh - var(--header-height) - 3.5rem - env(safe-area-inset-top));
-    overflow: hidden;
-  }
-  .server-ai-layout .server-ai-columns__logs .server-ai-logs {
-    flex: 1 1 auto;
-    max-height: none;
-    min-height: 0;
-  }
-}
-
-/* 종목별 판단 로그 미니 라인차트 — 판단 시점 가격 흐름 + 평단가 점선 */
-.server-ai-sparkline {
-  border: 1px solid var(--border-subtle);
-  border-radius: 10px;
-  padding: 0.5rem 0.6rem 0.35rem;
-  background: var(--bg-subtle);
-}
-
-.server-ai-sparkline svg {
-  display: block;
-  width: 100%;
-  height: 110px;
-}
-
-.server-ai-sparkline__line {
-  fill: none;
-  stroke-width: 1.6;
-  vector-effect: non-scaling-stroke;
-}
-
-.server-ai-sparkline__avg {
-  stroke: #e8a33d;
-  stroke-width: 1;
-  stroke-dasharray: 4 4;
-  vector-effect: non-scaling-stroke;
-}
-
-.server-ai-sparkline__meta {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.5rem;
-  margin-top: 0.2rem;
-}
-
-.server-ai-sparkline__label {
-  color: var(--text-secondary);
-}
-
-/* 자동매매 종목 티커 링크 — 클릭 시 해당 종목 차트로 이동(전량 매도 후 차트 재조회 편의) */
-.server-ai-symbol-link {
-  background: none;
-  border: 0;
-  padding: 0;
-  font: inherit;
-  color: inherit;
-  cursor: pointer;
-  text-decoration: underline;
-  text-decoration-style: dotted;
-  text-decoration-color: var(--text-secondary);
-  text-underline-offset: 3px;
-}
-
-.server-ai-symbol-link:hover {
-  text-decoration-style: solid;
-  text-decoration-color: var(--accent, #3182f6);
+  
+  
 }
 
 /* 카드 제목 옆 '?' 설명 툴팁 — hover/focus 시 표시(모바일은 탭=focus) */
-.server-ai-help {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  margin-left: 0.45rem;
-  vertical-align: middle;
-}
-
-.server-ai-help__trigger {
-  width: 16px;
-  height: 16px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  border: 1px solid var(--border-subtle);
-  border-radius: 999px;
-  font-size: 0.62rem;
-  font-weight: 700;
-  line-height: 1;
-  color: var(--text-secondary);
-  background: var(--bg-subtle);
-  cursor: help;
-}
-
-.server-ai-help__tip {
-  display: none;
-  position: absolute;
-  top: calc(100% + 6px);
-  left: 0;
-  width: min(320px, 74vw);
-  z-index: 350;
-  padding: 0.55rem 0.65rem;
-  border-radius: 8px;
-  border: 1px solid var(--border-default);
-  background: var(--bg-panel);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
-  font-size: 0.7rem;
-  font-weight: 400;
-  line-height: 1.55;
-  color: var(--text-secondary);
-  white-space: normal;
-}
-
-.server-ai-help:hover .server-ai-help__tip,
-.server-ai-help:focus-within .server-ai-help__tip {
-  display: block;
-}
-
-.server-ai-help__tip strong {
-  color: var(--text-primary);
-}
-
-.server-ai-card {
-  display: flex;
-  flex-direction: column;
-  gap: 0.8rem;
-}
-
-.server-ai-card__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-}
-
-.server-ai-card__head h2 {
-  margin: 0;
-  font-size: 0.95rem;
-}
-
-.server-ai-kill {
-  display: flex;
-  align-items: center;
-  gap: 0.55rem;
-}
-
-.server-ai-kill__on {
-  color: var(--accent, #3182f6);
-  font-weight: 600;
-}
 
 /* 상태 항목 — 2열 그리드(모바일 1열) */
-.server-ai-status {
-  margin: 0;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.45rem 1rem;
-}
 
-.server-ai-status > div {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.75rem;
-  font-size: 0.82rem;
-}
-
-.server-ai-status dt {
-  color: var(--text-secondary);
-  /* 값(dd)이 길어도 '활성 종목' 등 타이틀은 줄바꿈하지 않는다 */
-  white-space: nowrap;
-}
-
-.server-ai-status dd {
-  margin: 0;
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.server-ai-error {
-  margin: 0;
-  color: var(--color-up);
-}
-
-/* ── 단일 종목 집중 AI 매매(라이브) 섹션 ── */
 /* 라이브 ↔ 백그라운드 영역 구분선 — 카드 배경 위에서도 또렷하게 */
-.server-ai-divider {
-  margin: 1.2rem 0;
-  border: none;
-  border-top: 2px solid color-mix(in srgb, var(--text-secondary) 26%, transparent);
-  border-radius: 2px;
-}
-.server-ai-live-config {
-  margin: 0.35rem 0 0;
-}
-.server-ai-live-logs {
-  list-style: none;
-  margin: 0.6rem 0 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
-  max-height: 320px;
-  overflow-y: auto;
-}
 
-/* 라이브 로그 헤더 행 — '전체보기' 버튼 자리 */
-.server-ai-live-logs__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  margin-top: 0.4rem;
-}
-
-/* 전체보기 모달 — 데스크톱은 화면에 가깝게 크게(가로 1280px 캡·세로 92vh 고정),
-   모바일(≤1100px)은 backtest-modal 공통 규칙(여백 없는 전체 화면)을 그대로 탄다.
-   로그는 축약 없이 전문 표시(스크롤은 모달 body 가 담당) */
-@media (min-width: 1101px) {
-  .server-ai-fulllog-modal {
-    max-width: min(1280px, calc(100vw - 2rem));
-    height: 92vh;
-    max-height: 92vh;
-  }
-}
-
-.server-ai-live-logs--full {
-  margin-top: 0;
-  max-height: none;
-  overflow-y: visible;
-}
-
-.server-ai-live-logs--full .server-ai-live-log__text {
-  white-space: normal;
-  overflow: visible;
-  text-overflow: unset;
-  display: block;
-}
-/* 전체보기 모달 — 시간·레벨 뱃지도 본문(16px)과 동일 크기로 통일
-   (아래 .server-ai-live-log .server-ai-log__time 규칙보다 특정성을 높여 우선 적용) */
-.server-ai-live-logs--full .server-ai-live-log .server-ai-log__time,
-.server-ai-live-logs--full .server-ai-live-log .server-ai-live-log__level {
-  font-size: 16px;
-}
-.server-ai-live-log {
-  display: flex;
-  align-items: baseline;
-  gap: 0.45rem;
-  padding: 0.3rem 0.45rem;
-  border-radius: 8px;
-  background: var(--bg-subtle);
-}
-/* 시간 폰트 — 판단 로그(__meta 0.78rem)와 달리 래퍼가 없어 명시 지정(기본 16px 상속 방지) */
-.server-ai-live-log .server-ai-log__time {
-  flex: 0 0 auto;
-  font-size: 0.72rem;
-  font-variant-numeric: tabular-nums;
-}
-.server-ai-live-log__level {
-  flex: 0 0 auto;
-  padding: 0.05rem 0.4rem;
-  border-radius: 999px;
-  font-size: 0.66rem;
-  font-weight: 700;
-  color: var(--text-secondary);
-  background: color-mix(in srgb, var(--text-secondary) 14%, transparent);
-}
-.server-ai-live-log__level.is-exec {
-  color: #fff;
-  background: var(--accent, #3182f6);
-}
-.server-ai-live-log__level.is-ai {
-  color: var(--accent, #3182f6);
-  background: color-mix(in srgb, var(--accent, #3182f6) 16%, transparent);
-}
-.server-ai-live-log__level.is-error,
-.server-ai-live-log__level.is-block {
-  color: var(--color-down);
-  background: color-mix(in srgb, var(--color-down) 14%, transparent);
-}
-.server-ai-live-log__text {
-  flex: 1 1 auto;
-  min-width: 0;
-  color: var(--text-primary);
-  line-height: 1.35;
-}
 /* 기본 축약(1줄 말줄임) — '상세' 토글로 해제 */
-.server-ai-live-log__text.is-clamped {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* 로그별 '상세/접기' 토글 — 판단 로그·라이브 로그 공용 소형 버튼 */
-.server-ai-log__more {
-  flex: 0 0 auto;
-  margin-left: auto;
-  padding: 0.1rem 0.45rem;
-  border: none;
-  border-radius: 999px;
-  font-size: 0.66rem;
-  font-weight: 600;
-  color: var(--accent, #3182f6);
-  background: color-mix(in srgb, var(--accent, #3182f6) 12%, transparent);
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-/* 판단 로그 사유 축약(1줄) — '상세' 토글로 해제 */
-.server-ai-log__reason.is-clamped {
-  display: -webkit-box;
-  -webkit-line-clamp: 1;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
 
 /* 엔진 초기화 행 — 버튼 위, 설명 아래(버튼임을 명확히) */
-.server-ai-reset {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.4rem;
-  margin-top: 0.4rem;
-}
-/* 명확한 아웃라인 버튼 — 탭 대상으로 또렷하게 보이도록 테두리·배경 부여 */
-.server-ai-reset__btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  min-height: 36px;
-  padding: 0 0.9rem;
-  border-radius: 10px;
-  border: 1px solid var(--color-down);
-  background: color-mix(in srgb, var(--color-down) 12%, transparent);
-  color: var(--color-down);
-  font-size: 0.82rem;
-  font-weight: 700;
-  cursor: pointer;
-  transition: background 0.12s ease;
-}
-.server-ai-reset__btn:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--color-down) 20%, transparent);
-}
-.server-ai-reset__btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
 
-.server-ai-add {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
+/* 명확한 아웃라인 버튼 — 탭 대상으로 또렷하게 보이도록 테두리·배경 부여 */
 
 /* 실거래 뱃지 — 종목 카드 제목 옆, 실주문임을 강하게 표시 */
-.server-ai-symbol__live-badge {
-  padding: 0.05rem 0.4rem;
-  border-radius: 999px;
-  font-size: 0.66rem;
-  font-weight: 700;
-  color: #fff;
-  background: var(--color-down);
-  /* 좁은 화면에서 글자가 세로로 꺾이지 않게 */
-  white-space: nowrap;
-  flex-shrink: 0;
-}
+
 /* 실거래 스위치 — 필드 행에서 인풋들과 하단 정렬되는 라벨+스위치 컬럼 */
-.server-ai-add .ui-textfield {
-  flex: 0 1 220px;
-}
-
-.server-ai-symbols {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-}
-
-.server-ai-symbol {
-  border: 1px solid var(--border-subtle);
-  border-radius: 12px;
-  padding: 0.7rem 0.8rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-}
-
-.server-ai-symbol__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-}
-
-.server-ai-symbol__name {
-  font-weight: 700;
-  letter-spacing: 0.02em;
-}
-
-.server-ai-symbol__controls {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  flex-shrink: 0;
-}
-
-/* 인풋 아래 한 줄 — 좌: 실거래 토글, 우: AI 추천·로그·삭제. 모바일·데스크톱 공통.
-   헤더 우상단에는 활성화 토글만 남긴다. */
-.server-ai-symbol__actions {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  margin-top: 0.5rem;
-}
-.server-ai-symbol__action-buttons {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-/* 종목별 수치 인풋 — 자동매매 폼과 동일하게 한 줄 흐름 + 자연 줄바꿈 */
-.server-ai-symbol__fields {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 0.6rem;
-}
-
-.server-ai-symbol__fields .ui-textfield {
-  width: 92px;
-}
 
 /* 데스크톱(3열 좌측 폭 440px): 인풋을 유동폭으로 균등 분배해 목표/손절/트레일링/
    실거래 풀이 한 줄에 들어가게 한다(고정 92px 4개는 줄바꿈됨). */
 @media (min-width: 1101px) {
-  .server-ai-symbol__fields {
-    flex-wrap: nowrap;
-  }
-  .server-ai-symbol__fields .ui-textfield {
-    width: auto;
-    flex: 1 1 0;
-    min-width: 0;
-  }
+  
+  
   /* 실거래 풀(4번째) — 최대 6자리($100,000)까지 잘리지 않게 더 넓게 배분 */
-  .server-ai-symbol__fields .ui-textfield:nth-child(4) {
-    flex-grow: 1.7;
-  }
+  
 }
 
 /* 모바일: 4개 인풋(목표/손절/트레일링/1회 매수)을 4등분 그리드로 — 항상 한 줄 유지 */
-@media (max-width: 640px) {
-  .server-ai-symbol__fields {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 0.4rem;
-  }
-  .server-ai-symbol__fields .ui-textfield {
-    width: auto;
-    min-width: 0;
-  }
-  .server-ai-symbol__fields .ui-textfield__label {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-}
 
-.server-ai-loss-limit {
-  display: flex;
-  align-items: flex-end;
-  gap: 1.25rem;
-  flex-wrap: wrap;
-}
-.server-ai-loss-limit .ui-textfield {
-  max-width: 260px;
-}
 /* ATR 토글 — 인풋과 나란히, 라벨·스위치 세로 정렬(단일종목 옵션과 동일 룩) */
-.server-ai-loss-limit .auto-trade__option {
-  padding-bottom: 4px;
-}
-
-/* 판단 로그 */
-.server-ai-logs {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.55rem;
-  max-height: 60dvh;
-  overflow-y: auto;
-}
-
-.server-ai-log {
-  border: 1px solid var(--border-subtle);
-  border-radius: 10px;
-  padding: 0.55rem 0.7rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
-}
-
-.server-ai-log__meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.5rem;
-  font-size: 0.78rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.server-ai-log__time {
-  color: var(--text-secondary);
-}
-
-.server-ai-log__symbol {
-  font-weight: 700;
-}
-
-.server-ai-log__action {
-  font-weight: 700;
-  padding: 0.05rem 0.4rem;
-  border-radius: 6px;
-}
-
-.server-ai-log__action.is-buy {
-  color: var(--color-up);
-  background: var(--color-up-bg);
-}
-
-.server-ai-log__action.is-sell {
-  color: var(--color-down);
-  background: var(--color-down-bg);
-}
-
-.server-ai-log__action.is-hold {
-  color: var(--text-secondary);
-  background: var(--bg-subtle, rgba(128, 128, 128, 0.12));
-}
-
-.server-ai-log__confidence,
-.server-ai-log__price {
-  color: var(--text-secondary);
-}
-
-.server-ai-log__reason {
-  margin: 0;
-  line-height: 1.45;
-}
-
-@media (max-width: 640px) {
-  .server-ai-status {
-    grid-template-columns: 1fr;
-  }
-}
-
-/* 페이퍼(가상 $1,000) 수익률 뱃지 — 종목 이름 옆 */
-.server-ai-symbol__title {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-width: 0;
-}
-
-.server-ai-symbol__paper {
-  font-size: 0.78rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  padding: 0.05rem 0.4rem;
-  border-radius: 6px;
-  color: var(--text-secondary);
-  background: var(--bg-subtle, rgba(128, 128, 128, 0.12));
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.server-ai-symbol__paper.is-up {
-  color: var(--color-up);
-  background: var(--color-up-bg);
-}
-
-.server-ai-symbol__paper.is-down {
-  color: var(--color-down);
-  background: var(--color-down-bg);
-}
-
-.server-ai-log__paper {
-  margin: 0;
-  color: var(--text-secondary);
-}
-
-/* 페이퍼 상세 라인 — 종목 헤더 아래(터치 기기에서도 항상 보이게 인라인) */
-.server-ai-symbol__paper-detail {
-  margin: 0;
-  color: var(--text-secondary);
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
-}
 
 /* 토글 옵션 그룹(추세 홀드/ATR 자동) — 숫자 설정 행 아래 한 곳에 모아 배치.
    각 옵션은 '라벨 + 스위치' 인라인 쌍. */
-.auto-trade__options {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.4rem 1.15rem;
-  margin-top: 0.55rem;
-}
-
-.auto-trade__option {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-}
-
-.auto-trade__option-label {
-  color: var(--text-secondary);
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-/* 판단 로그 종목 필터 칩(데스크톱) */
-.server-ai-log-filter {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-}
-
-/* 종목별 로그 모달 — 모달 안에서는 로그 목록이 바디 스크롤을 그대로 사용.
-   데스크톱 로그 카드(server-ai-card)와 동일한 세로 간격(칩·미니차트·목록)을 준다. */
-.server-ai-log-modal__body {
-  display: flex;
-  flex-direction: column;
-  gap: 0.8rem;
-}
-
-.server-ai-log-modal__body .server-ai-logs {
-  max-height: none;
-  overflow-y: visible;
-}
 
 /* 티커칩 바 좌측 돋보기 — 전체화면 검색 진입(모바일) */
 .holdings-chip--search {
@@ -5327,181 +4067,8 @@ input[type='checkbox']:focus-visible {
 }
 
 /* 하단 탭 임베드용 — 라우트 페이지 여백/최대폭 제약 해제 */
-.server-ai-page--embedded {
-  max-width: none;
-  padding-top: 0;
-  padding-bottom: 1rem;
-}
-
-/* ── 백테스트 AI 최적화 결과 ── */
-.backtest-run--optimize {
-  background: var(--accent, #3182f6);
-  color: #fff;
-  border-color: transparent;
-}
-
-.backtest-optimize {
-  display: flex;
-  flex-direction: column;
-  gap: 0.7rem;
-  padding: 0.9rem 1rem;
-}
-
-.backtest-optimize__head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.75rem;
-  flex-wrap: wrap;
-}
-
-.backtest-optimize__head h3 {
-  margin: 0;
-  font-size: 0.95rem;
-}
-
-.backtest-optimize__pick {
-  border: 1px solid color-mix(in srgb, var(--accent, #3182f6) 40%, transparent);
-  background: color-mix(in srgb, var(--accent, #3182f6) 8%, transparent);
-  border-radius: 12px;
-  padding: 0.7rem 0.8rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.45rem;
-  align-items: flex-start;
-}
-
-.backtest-optimize__pick-title {
-  margin: 0;
-}
-
-.backtest-optimize__reason {
-  margin: 0;
-  color: var(--text-secondary);
-  line-height: 1.45;
-}
-
-.backtest-optimize__caution {
-  margin: 0;
-  color: var(--color-up);
-}
-
-.backtest-optimize__table-wrap {
-  overflow-x: auto;
-}
-
-.backtest-optimize__table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.8rem;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.backtest-optimize__table th,
-.backtest-optimize__table td {
-  padding: 0.35rem 0.5rem;
-  text-align: right;
-  border-bottom: 1px solid color-mix(in srgb, var(--border-subtle) 60%, transparent);
-}
-
-.backtest-optimize__table th {
-  color: var(--text-secondary);
-  font-weight: 600;
-}
-
-.backtest-optimize__table tr.is-best td {
-  background: color-mix(in srgb, var(--accent, #3182f6) 10%, transparent);
-  font-weight: 700;
-}
-
-.backtest-optimize__table td.up {
-  color: var(--color-up);
-}
-
-.backtest-optimize__table td.down {
-  color: var(--color-down);
-}
-
-.backtest-optimize__note {
-  margin: 0;
-}
-
-/* 모바일 백테스트 컨트롤 — 인풋 3개씩 두 줄 + 버튼 5:5 (6컬럼 그리드: 인풋 span2, 버튼 span3) */
-@media (max-width: 640px) {
-  .backtest-controls {
-    display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: 0.5rem;
-    align-items: end;
-  }
-  .backtest-controls > * {
-    grid-column: span 2;
-    min-width: 0;
-  }
-  .backtest-controls .ui-textfield {
-    width: auto;
-  }
-  .backtest-controls select {
-    width: 100%;
-  }
-  .backtest-controls .backtest-run {
-    grid-column: span 3;
-    width: 100%;
-  }
-}
-
-/* 서버 AI 매매 상태/충돌 안내 (자동매매 패널) */
-.auto-trade__server-status {
-  margin: 0.4rem 0 0;
-  color: var(--accent, #3182f6);
-  line-height: 1.4;
-}
-
-.auto-trade__server-busy {
-  margin: 0.4rem 0 0;
-  color: var(--color-up);
-  line-height: 1.4;
-}
 
 /* 브리핑 관심 종목(보유 외) 추가 행 — 인풋 + 제거 가능한 칩 */
-.market-briefing__extras {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.4rem;
-  margin-bottom: 0.9rem;
-}
-.market-briefing__extras-input {
-  box-sizing: border-box;
-  height: 32px;
-  width: 12.5rem;
-  padding: 0 0.6rem;
-  border-radius: 8px;
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-input);
-  color: var(--text-primary);
-  font-size: 0.85rem;
-}
-.market-briefing__extra-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  padding: 0.2rem 0.35rem 0.2rem 0.6rem;
-  border-radius: 999px;
-  background: var(--bg-subtle);
-  font-size: 0.78rem;
-  font-weight: 700;
-  color: var(--text-primary);
-}
-.market-briefing__extra-remove {
-  border: none;
-  background: transparent;
-  color: var(--text-secondary);
-  font-size: 0.9rem;
-  cursor: pointer;
-  padding: 0.1rem 0.25rem;
-}
 
 /* 주문내역 모달 — 오늘 실현 손익(추정) 요약 카드 */
 .order-history-modal__pnl {

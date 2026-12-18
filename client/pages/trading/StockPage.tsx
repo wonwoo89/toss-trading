@@ -12,7 +12,6 @@ import { PortfolioSidebar } from '../../widgets/PortfolioSidebar';
 import { HoldingsChipBar } from '../../widgets/HoldingsChipBar';
 import { AccountSummaryCard } from '../../widgets/AccountSummaryCard';
 import { MobileSettingsPanel } from '../../widgets/MobileSettingsPanel';
-import { ServerAiPage } from '../server-ai/ServerAiPage';
 import { MobileTabBar, type MobileTab } from '../../widgets/MobileTabBar';
 import { SymbolSearch } from '../../widgets/SymbolSearch';
 import { Button } from '../../shared/ui/Button';
@@ -29,8 +28,6 @@ import { useAppContext } from '../../app/providers/AppContext';
 import { useToast } from '../../app/providers/ToastContext';
 import { HOLDINGS_POLL_MS, useTrading, useFocusOnSymbol } from '../../features/trade';
 import { floorToTick } from '../../shared/lib/usTick';
-import { formatOrderSuccessMessage } from '../../shared/lib/formatOrderToast';
-import type { CreateOrderPayload } from '../../shared/types';
 
 export function StockPage() {
   // 1. 상태(state) or hook
@@ -45,15 +42,8 @@ export function StockPage() {
   // 모바일 레이아웃은 하단 탭(구 v2)으로 고정 — 이전 레이아웃 제거.
   // 기본 진입 탭 = 주문 (새로고침·첫 로드 시)
   const [mobileTab, setMobileTab] = useState<MobileTab>('order');
-  // AI 매매 탭의 티커 클릭은 차트 탭으로 이동해야 해서, 종목 변경 시 주문 탭 강제 전환을 1회 건너뛴다.
-  const skipOrderTabOnSymbolChangeRef = useRef(false);
   // 주문 탭 '호가 보기' — 차트 대신 호가를 스티키 영역에 표시(주문폼과 함께 사용).
   const [orderBookView, setOrderBookView] = useState(false);
-  // 자동매매 '로그 보기'(모바일 v2): AI 탭으로 전환하면서 임베디드 로그를 1회 연다.
-  // single=단일매매 전체 로그 모달, bg=다중매매 판단 로그(해당 종목 필터) 모달.
-  const [aiLogRequest, setAiLogRequest] = useState<
-    null | { kind: 'single' } | { kind: 'bg'; symbol: string }
-  >(null);
   // 검색은 탭이 아니라 티커칩 바 좌측 돋보기 → 전체화면 오버레이.
   const [searchOpen, setSearchOpen] = useState(false);
   const searchOpenRef = useRef(false);
@@ -79,57 +69,7 @@ export function StockPage() {
 
   useFocusOnSymbol(symbol, layoutRef);
 
-  // 자동매매(차트 영역 상주) — 주문은 OrderForm 을 거치지 않고 createOrder 로 직결.
-  // AI 매매(오토) 활성 여부는 주문폼 안내 문구에 사용.
   const { showToast } = useToast();
-  const [autoTradeActive, setAutoTradeActive] = useState(false);
-  const [autoSubmitting, setAutoSubmitting] = useState(false);
-  const executeAutoOrder = async (
-    side: 'BUY' | 'SELL',
-    quantity: number,
-    limitPrice?: number,
-    orderAmount?: number
-  ) => {
-    const amountBuy = side === 'BUY' && orderAmount !== undefined && orderAmount > 0;
-    if (!symbol || autoSubmitting || (!amountBuy && quantity <= 0)) return;
-    const payload: CreateOrderPayload = {
-      symbol,
-      side,
-      orderType: 'LIMIT',
-      clientOrderId: crypto.randomUUID(),
-    };
-    if (amountBuy) {
-      // 금액(달러) 시장가 매수 — 배정 금액이 1주 미만일 때의 소수점 매수(토스 지원 경로).
-      payload.orderAmount = orderAmount;
-      payload.orderType = 'MARKET';
-    } else {
-      payload.quantity = quantity;
-      // 토스 제약: 소수점 수량 주문은 미국 주식 '시장가 매도'에서만 허용된다.
-      // 정규장 소수점 전량 매도(손절/익절/트레일링/AI 매도)가 지정가로 나가면 거절되므로
-      // 소수점 매도는 시장가로 강제한다(트리거 시점 현재가 부근에서 즉시 체결).
-      const fractionalSell = side === 'SELL' && !Number.isInteger(quantity);
-      if (
-        !fractionalSell &&
-        limitPrice !== undefined &&
-        Number.isFinite(limitPrice) &&
-        limitPrice > 0
-      ) {
-        payload.price = floorToTick(limitPrice);
-      } else {
-        payload.orderType = 'MARKET';
-      }
-    }
-    setAutoSubmitting(true);
-    try {
-      // 목표수익률 자동 매도 옵션 없이 주문만 — 자동매매의 익절/손절 트리거가 출구를 담당.
-      await createOrder(payload);
-      showToast(formatOrderSuccessMessage(payload), 'success');
-    } catch (error) {
-      showToast(error instanceof Error ? error.message : '주문에 실패했습니다.', 'error');
-    } finally {
-      setAutoSubmitting(false);
-    }
-  };
 
   // 펜슬로 차트의 미체결 주문 라인을 드래그 → 지정가 정정(취소 후 재주문).
   const reviseOrder = async (
@@ -226,17 +166,12 @@ export function StockPage() {
   }, [v2Active]);
 
   // 종목이 바뀌면(검색·칩바 등 어떤 경로든) 주문 탭으로 진입 — 검색 오버레이도 닫는다.
-  // 예외: AI 매매 탭의 티커 클릭(차트 탭으로 이동)은 skip 플래그로 1회 건너뛴다.
   const prevSymbolRef = useRef(symbol);
   useEffect(() => {
     if (prevSymbolRef.current !== symbol) {
       prevSymbolRef.current = symbol;
       if (searchOpenRef.current) setSearchOpen(false);
-      if (skipOrderTabOnSymbolChangeRef.current) {
-        skipOrderTabOnSymbolChangeRef.current = false;
-      } else {
-        setMobileTab('order');
-      }
+      setMobileTab('order');
     }
   }, [symbol]);
 
@@ -273,22 +208,7 @@ export function StockPage() {
                 key={symbol}
                 {...marketPanelProps}
                 symbol={symbol}
-                onAutoExecute={executeAutoOrder}
                 onReviseOrder={reviseOrder}
-                autoSubmitting={autoSubmitting}
-                onViewAiLogs={
-                  v2Active
-                    ? (target) => {
-                        setMobileTab('ai');
-                        setAiLogRequest(
-                          target === 'bg' && symbol
-                            ? { kind: 'bg', symbol: symbol.toUpperCase() }
-                            : { kind: 'single' }
-                        );
-                      }
-                    : undefined
-                }
-                onAutoExecModeChange={setAutoTradeActive}
                 orderBookToggle={
                   v2Active && mobileTab === 'order'
                     ? { open: orderBookView, onToggle: () => setOrderBookView((v) => !v) }
@@ -304,27 +224,6 @@ export function StockPage() {
             <div className="mobile-assets-extras">
               <AccountSummaryCard />
             </div>
-            {/* AI 매매 탭: 단일 종목(라이브)+백그라운드(페이퍼) 관리(임베드) — 탭 활성 시에만 마운트해 폴링 절약 */}
-            <section className="mobile-serverai-panel" aria-label="AI 매매">
-              {mobileTab === 'ai' && (
-                <ServerAiPage
-                  embedded
-                  openLiveLog={aiLogRequest?.kind === 'single'}
-                  onLiveLogConsumed={() => setAiLogRequest(null)}
-                  openBgLogSymbol={aiLogRequest?.kind === 'bg' ? aiLogRequest.symbol : null}
-                  onBgLogConsumed={() => setAiLogRequest(null)}
-                  onNavigateToSymbol={(sym) => {
-                    // 같은 라우트 안의 임베드라 navigate 만으로는 화면이 안 바뀜 → 차트 탭 전환까지
-                    // (종목 변경 시 주문 탭 강제 전환은 이 경로에서만 1회 건너뛴다)
-                    if (sym.toUpperCase() !== (symbol ?? '').toUpperCase()) {
-                      skipOrderTabOnSymbolChangeRef.current = true;
-                    }
-                    navigate(`/stock/${sym}`);
-                    setMobileTab('chart');
-                  }}
-                />
-              )}
-            </section>
             {/* 설정 탭: 테마·화면꺼짐방지 */}
             <MobileSettingsPanel />
           </>
@@ -358,7 +257,6 @@ export function StockPage() {
               key={symbol}
               {...orderFormProps}
               symbol={symbol}
-              autoTradeActive={autoTradeActive}
               onSubmit={createOrder}
             />
             {/* 데스크톱 전용 리사이즈 핸들 — 드래그로 주문폼/호가 비율 조절, 더블클릭 리셋 */}

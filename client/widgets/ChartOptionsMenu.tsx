@@ -30,7 +30,7 @@ const PANEL_WIDTH = 220;
  * 차트 렌더링 옵션(실시간·볼린저·슈퍼트렌드) 드롭다운 팝오버.
  * 툴바에 체크박스를 나열하지 않고 슬라이더 아이콘 버튼 하나로 접는다.
  * chart-panel 이 overflow:hidden 이라 패널은 position:fixed + 트리거 좌표로 띄운다
- * (AutoTradePanel 툴팁과 동일한 클리핑 회피 패턴). 스크롤 시 닫아 위치 어긋남 방지.
+ * (툴팁 클리핑 회피 패턴). 스크롤 시 닫아 위치 어긋남 방지.
  */
 export function ChartOptionsMenu({
   realtimeForced,
