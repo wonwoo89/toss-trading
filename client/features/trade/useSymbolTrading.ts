@@ -72,6 +72,10 @@ export const MARKET_CALENDAR_POLL_MS = 60_000;
 export const COMMISSIONS_POLL_MS = 300_000;
 export const CLOSED_ORDERS_POLL_MS = 60_000;
 export const CANDLE_POLL_MS = 500;
+// 실시간 체결(WebSocket)이 최근 CANDLE_TICK_FRESH_MS 안에 들어오고 있으면 캔들 REST 폴링은
+// 유실·누적 거래량 보정용으로만 느리게 돈다. 체결이 끊기거나 한산한 종목은 기존 500ms 로 되돌아간다.
+export const CANDLE_POLL_WITH_TICKS_MS = 3000;
+export const CANDLE_TICK_FRESH_MS = 5000;
 export const TRADE_POLL_MS = 15000;
 export const HOLDINGS_POLL_MS = 2000;
 
@@ -388,8 +392,15 @@ export function useSymbolTrading(
     }
   }, [isClosed, marketPolling.data, closedMarketDone]);
 
+  // 마지막 실시간 체결 수신 시각(종목별) — 캔들 폴링 주기 결정에 사용.
+  const lastTickRef = useRef<{ symbol: string | null; at: number }>({ symbol: null, at: 0 });
+
   const candlesData = useChartCandles(symbol ?? '', candleInterval, effectiveCandlesEnabled, {
-    pollIntervalMs: CANDLE_POLL_MS,
+    pollIntervalMs: () =>
+      lastTickRef.current.symbol === latestSymbolRef.current &&
+      Date.now() - lastTickRef.current.at < CANDLE_TICK_FRESH_MS
+        ? CANDLE_POLL_WITH_TICKS_MS
+        : CANDLE_POLL_MS,
     initialDelayMs: CANDLE_INITIAL_DELAY_MS,
   });
 
@@ -403,6 +414,7 @@ export function useSymbolTrading(
     contextIsReady && symbol && effectiveLiveMarketEnabled ? symbol : null,
     (ticks) => {
       const target = latestSymbolRef.current ?? '';
+      lastTickRef.current = { symbol: latestSymbolRef.current ?? null, at: Date.now() };
       candlesData.applyTicks(ticks);
       setLiveTicks((prev) => {
         const kept = prev.symbol === target ? prev.items : [];
