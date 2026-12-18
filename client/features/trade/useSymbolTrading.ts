@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useTradeTicks, type TradeTick } from '../../shared/hooks/useTradeTicks';
+import { useOrderEvents } from '../../shared/hooks/useOrderEvents';
 import { usePolling } from '../../shared/hooks/usePolling';
 import { useChartCandles } from '../../shared/hooks/useChartCandles';
 import { useAppContext } from '../../app/providers/AppContext';
@@ -255,9 +257,7 @@ export function useSymbolTrading(
   const toggleHiddenSymbol = useCallback((sym: string) => {
     const upper = sym.toUpperCase();
     setHiddenSymbols((prev) => {
-      const next = prev.includes(upper)
-        ? prev.filter((s) => s !== upper)
-        : [...prev, upper];
+      const next = prev.includes(upper) ? prev.filter((s) => s !== upper) : [...prev, upper];
       setStoredHiddenSymbols(next);
       return next;
     });
@@ -301,9 +301,7 @@ export function useSymbolTrading(
       if (symbol !== latestSymbolRef.current) return undefined;
       const p = snap.price?.[0];
       const ob = snap.orderbook;
-      const priceInfo = p as
-        | { lastPrice?: string; price?: string; currency?: string }
-        | undefined;
+      const priceInfo = p as { lastPrice?: string; price?: string; currency?: string } | undefined;
       const computedPrice = toNumber(priceInfo?.lastPrice ?? priceInfo?.price);
       return {
         currency: priceInfo?.currency,
@@ -395,6 +393,47 @@ export function useSymbolTrading(
     initialDelayMs: CANDLE_INITIAL_DELAY_MS,
   });
 
+  // 실시간 체결(WebSocket → BFF SSE): 현재가·체결 목록·차트 마지막 캔들을 REST 폴링 사이에 즉시 갱신.
+  // REST 폴링은 그대로 두어 유실된 체결·누적 거래량을 보정한다(체결 프레임은 유실될 수 있음).
+  const [liveTicks, setLiveTicks] = useState<{ symbol: string; items: TradeTick[] }>({
+    symbol: '',
+    items: [],
+  });
+  useTradeTicks(
+    contextIsReady && symbol && effectiveLiveMarketEnabled ? symbol : null,
+    (ticks) => {
+      const target = latestSymbolRef.current ?? '';
+      candlesData.applyTicks(ticks);
+      setLiveTicks((prev) => {
+        const kept = prev.symbol === target ? prev.items : [];
+        // 최신순으로 쌓는다(REST trades 와 같은 순서). 체결 목록은 30건만 쓰므로 그만큼만 보관.
+        return { symbol: target, items: [...ticks].reverse().concat(kept).slice(0, 30) };
+      });
+    },
+    () => {
+      marketPolling.refreshNow?.();
+      candlesData.refreshNow?.();
+    }
+  );
+
+  // REST 시세 + 그보다 새로운 실시간 체결(현재가·체결 목록)을 합친 값. 화면은 이 값을 쓴다.
+  const liveMarket = useMemo(() => {
+    const base = marketPolling.data;
+    if (!base || liveTicks.symbol !== (symbol ?? '') || liveTicks.items.length === 0) return base;
+    // REST 가 이미 담고 있는 체결(시각이 같거나 이전)은 중복이라 제외 — 체결 시각은 초 단위.
+    const newestRest = base.trades.length ? Date.parse(base.trades[0].timestamp) : 0;
+    const fresh = liveTicks.items.filter((t) => Date.parse(t.timestamp) > newestRest);
+    if (fresh.length === 0) return base;
+    return {
+      ...base,
+      price: fresh[0].price,
+      trades: [
+        ...fresh.map((t) => ({ price: t.price, quantity: t.quantity, timestamp: t.timestamp })),
+        ...base.trades,
+      ].slice(0, 30),
+    };
+  }, [marketPolling.data, liveTicks, symbol]);
+
   // 폐장일 candles 1회 후 플래그 (차트 데이터 도착 시) — candlesData 선언 후에 위치
   useEffect(() => {
     if (isClosed && candlesData.candles.length > 0 && !closedCandlesDone) {
@@ -407,7 +446,7 @@ export function useSymbolTrading(
 
     // 라이브 시세 우선 사용. options.currentPrice 가 없으면(StockPage 미전달) 시세 폴링값으로
     // 평가금액/수익률을 실시간 반영한다. 둘 다 없을 때만 스냅샷 marketValue 로 폴백.
-    const livePrice = currentPrice ?? marketPolling.data?.price;
+    const livePrice = currentPrice ?? liveMarket?.price;
     const marketValue =
       livePrice !== undefined ? holding.quantity * livePrice : holding.marketValue;
     const purchaseAmount =
@@ -433,7 +472,7 @@ export function useSymbolTrading(
       profitLoss,
       profitLossRate,
     };
-  }, [holding, currentPrice, marketPolling.data?.price]);
+  }, [holding, currentPrice, liveMarket?.price]);
 
   // 숨김 종목을 분리: 합계·헤더 총자산은 visible 기준, hidden 은 사이드바 접이식에만 노출.
   const visibleHoldings = useMemo(
@@ -624,8 +663,7 @@ export function useSymbolTrading(
       // 총 보유수량 전체를 대상으로 한다(매수 반영 후 스냅샷 기준).
       // 지정가 매도는 정수 주(株)만 허용되므로 소수점 보유분은 내림 처리한다.
       const totalQuantity = state.holding?.quantity;
-      const sellQuantity =
-        totalQuantity !== undefined ? Math.floor(totalQuantity) : undefined;
+      const sellQuantity = totalQuantity !== undefined ? Math.floor(totalQuantity) : undefined;
 
       if (!averagePrice || averagePrice <= 0) {
         return {
@@ -708,9 +746,7 @@ export function useSymbolTrading(
       const pendingSells = currentState.openOrders.filter((o) => o.side === 'SELL');
       if (pendingSells.length > 0) {
         await Promise.all(
-          pendingSells.map((o) =>
-            api.cancelOrder(o.orderId, accountSeq!).catch(() => undefined)
-          )
+          pendingSells.map((o) => api.cancelOrder(o.orderId, accountSeq!).catch(() => undefined))
         );
         currentState = await fetchTradeSnapshotWithRetry(symbol!, accountSeq!, currentState);
         applyTradeSnapshot(currentState);
@@ -844,6 +880,23 @@ export function useSymbolTrading(
     void refreshTrade(); // 체결 시 현재 종목 평단·보유수량·매도가능도 갱신
   }, [portfolioHoldings, refreshPortfolioOpenOrders, refreshTrade]);
 
+  // 주문 이벤트(WebSocket → BFF SSE): 접수·체결·취소·정정이 일어나면 즉시 관련 상태를 다시 불러온다.
+  // (기존엔 보유 수량이 바뀌어야만 미체결을 갱신해, 다른 기기의 취소나 체결 외 상태 변화는 반영되지 않았다.)
+  // 여러 이벤트가 연달아 오면(부분체결 등) 한 번만 갱신하도록 짧게 모은다.
+  const orderEventTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const onOrderEventRef = useRef<() => void>(() => {});
+  onOrderEventRef.current = () => {
+    void refreshPortfolioOpenOrders();
+    void refreshTrade();
+    closedOrdersPolling.refreshNow?.();
+    portfolioPolling.refreshNow?.();
+  };
+  useOrderEvents(contextIsReady ? accountSeq : null, () => {
+    clearTimeout(orderEventTimerRef.current);
+    orderEventTimerRef.current = setTimeout(() => onOrderEventRef.current(), 300);
+  });
+  useEffect(() => () => clearTimeout(orderEventTimerRef.current), []);
+
   const refreshBuyingPower = useCallback(
     async (accSeq: string) => {
       const buyingPowerRes = await api.getBuyingPower(accSeq).catch(() => null);
@@ -889,9 +942,7 @@ export function useSymbolTrading(
     const results = await Promise.allSettled(
       targets.map((o) => api.cancelOrder(o.orderId, accountSeq))
     );
-    const okIds = targets
-      .filter((_, i) => results[i].status === 'fulfilled')
-      .map((o) => o.orderId);
+    const okIds = targets.filter((_, i) => results[i].status === 'fulfilled').map((o) => o.orderId);
     if (okIds.length > 0) {
       setCanceledOrderIds((prev) => {
         const next = new Set(prev);
@@ -1007,14 +1058,16 @@ export function useSymbolTrading(
   const symbolHoldingFromPortfolio = selectHoldingBySymbol(portfolioHoldings, symbol);
   const effectiveHolding = holding ?? symbolHoldingFromPortfolio;
   const effectiveSellableQuantity =
-    (sellableQuantity != null && sellableQuantity > 0)
+    sellableQuantity != null && sellableQuantity > 0
       ? sellableQuantity
       : (effectiveHolding?.quantity ?? undefined);
 
   // 취소된 주문 제외한 노출용 목록. 재조회 결과에서 실제로 사라진 id 는 셋에서 정리.
   const visibleOpenOrders = useMemo(
     () =>
-      canceledOrderIds.size ? openOrders.filter((o) => !canceledOrderIds.has(o.orderId)) : openOrders,
+      canceledOrderIds.size
+        ? openOrders.filter((o) => !canceledOrderIds.has(o.orderId))
+        : openOrders,
     [openOrders, canceledOrderIds]
   );
   const visiblePortfolioOpenOrders = useMemo(
@@ -1038,13 +1091,13 @@ export function useSymbolTrading(
       symbol,
       stockName,
       previousClose,
-      bids: marketPolling.data?.bids,
-      asks: marketPolling.data?.asks,
-      trades: marketPolling.data?.trades,
+      bids: liveMarket?.bids,
+      asks: liveMarket?.asks,
+      trades: liveMarket?.trades,
       candles: candlesData.candles,
       averagePrice: holding && holding.quantity > 0 ? holding.averagePrice : undefined,
-      currentPrice: marketPolling.data?.price,
-      currency: marketPolling.data?.currency ?? 'USD',
+      currentPrice: liveMarket?.price,
+      currency: liveMarket?.currency ?? 'USD',
       holding: effectiveHolding && effectiveHolding.quantity > 0 ? effectiveHolding : undefined,
       holdingProfitLossRate: holdingSummary?.profitLossRate,
       targetProfitRatePercent: takeProfitRatePercent,
@@ -1070,7 +1123,7 @@ export function useSymbolTrading(
       symbol,
       stockName,
       previousClose,
-      marketPolling.data,
+      liveMarket,
       candlesData.candles,
       holding,
       holdingSummary,
@@ -1100,8 +1153,8 @@ export function useSymbolTrading(
   const orderFormProps = useMemo(
     () => ({
       symbol,
-      currentPrice: marketPolling.data?.price,
-      currency: marketPolling.data?.currency ?? 'USD',
+      currentPrice: liveMarket?.price,
+      currency: liveMarket?.currency ?? 'USD',
       previousClose,
       buyingPower: contextBuyingPower,
       sellableQuantity: effectiveSellableQuantity,
@@ -1114,9 +1167,9 @@ export function useSymbolTrading(
       candles: candlesData.candles,
       candleInterval,
       onCandleIntervalChange: handleCandleIntervalChange,
-      bids: marketPolling.data?.bids,
-      asks: marketPolling.data?.asks,
-      trades: marketPolling.data?.trades,
+      bids: liveMarket?.bids,
+      asks: liveMarket?.asks,
+      trades: liveMarket?.trades,
       holding: effectiveHolding && effectiveHolding.quantity > 0 ? effectiveHolding : undefined,
       openOrderCount: openOrders.filter((o) => !canceledOrderIds.has(o.orderId)).length,
       onCancelAllOrders: cancelAllSymbolOrders,
@@ -1124,7 +1177,7 @@ export function useSymbolTrading(
     }),
     [
       symbol,
-      marketPolling.data,
+      liveMarket,
       previousClose,
       contextBuyingPower,
       effectiveSellableQuantity,
@@ -1135,9 +1188,9 @@ export function useSymbolTrading(
       candlesData.candles,
       candleInterval,
       handleCandleIntervalChange,
-      marketPolling.data?.bids,
-      marketPolling.data?.asks,
-      marketPolling.data?.trades,
+      liveMarket?.bids,
+      liveMarket?.asks,
+      liveMarket?.trades,
       visibleOpenOrders,
       portfolioHoldings,
       openOrders,
@@ -1182,7 +1235,7 @@ export function useSymbolTrading(
     commissions: commissionsPolling.data,
     closedOrdersState: closedOrdersPolling.data,
     holdingsRefreshing: portfolioPolling.refreshing,
-    marketData: marketPolling.data,
+    marketData: liveMarket,
     refreshMarketNow: marketPolling.refreshNow,
     candles: candlesData.candles,
     candlesError: candlesData.error,
