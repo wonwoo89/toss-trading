@@ -64,8 +64,6 @@ interface OrderFormProps {
   commissionRatePercent?: number;
   /** 보유 스냅샷 — 매도 예상 실수익 계산의 비용(수수료·세금) 컨텍스트로 사용. */
   holding?: HoldingItem;
-  /** 자동매매(차트 탭)가 세미오토/오토로 실행 중 — 수동 주문 입력·실행을 차단한다. */
-  autoTradeActive?: boolean;
   /** 이 종목의 미체결 주문 수 — 전체 취소 버튼 노출 조건. */
   openOrderCount?: number;
   /** 이 종목의 미체결 주문 전체 취소(매수·매도 불문). 성공 건수를 반환. */
@@ -178,7 +176,6 @@ export function OrderForm({
   holdingProfitLossRate,
   commissionRatePercent = 0.015,
   holding,
-  autoTradeActive = false,
   openOrderCount = 0,
   onCancelAllOrders,
   onSubmit,
@@ -872,13 +869,6 @@ export function OrderForm({
         {!isOrderable && (
           <Typography as="p" size={14} className="order-form__readonly-notice hint">
             국내주식은 현재 조회 전용입니다(주문 준비 중). 시세·차트·보유 현황만 표시됩니다.
-          </Typography>
-        )}
-
-        {/* 자동매매(세미오토/오토) 실행 중에도 수동 주문폼은 그대로 노출·사용 가능 — 참고 안내만 */}
-        {isOrderable && autoTradeActive && (
-          <Typography as="p" size={14} className="order-form__readonly-notice hint">
-            ⚡ 자동매매 실행 중 — 수동 주문도 가능하지만 자동 주문과 겹칠 수 있어요.
           </Typography>
         )}
 

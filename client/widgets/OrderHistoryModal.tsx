@@ -348,21 +348,21 @@ export function OrderHistoryModal({
   }, [onClose]);
 
   return createPortal(
-    <div className="backtest-modal__overlay" onClick={onClose} role="presentation">
+    <div className="app-modal__overlay" onClick={onClose} role="presentation">
       <div
-        className="backtest-modal order-history-modal"
+        className="app-modal order-history-modal"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
         aria-label="주문 내역"
       >
-        <div className="backtest-modal__head">
-          <Typography size={16} as="h2" className="backtest-modal__title">주문 내역</Typography>
-          <button type="button" className="backtest-modal__close" onClick={onClose} aria-label="닫기">
+        <div className="app-modal__head">
+          <Typography size={16} as="h2" className="app-modal__title">주문 내역</Typography>
+          <button type="button" className="app-modal__close" onClick={onClose} aria-label="닫기">
             ✕
           </button>
         </div>
-        <div className="backtest-modal__body">
+        <div className="app-modal__body">
         <div className="order-history-modal__filters-row">
           <div className="order-history-modal__filters" role="tablist" aria-label="조회 기간">
             {RANGE_OPTIONS.map((opt) => (
