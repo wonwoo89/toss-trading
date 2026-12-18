@@ -1,6 +1,5 @@
 .app {
   --header-height: 36px; /* 데스크톱 sticky 헤더 높이 — 사이드바 오프셋 계산에 사용 */
-  max-width: 2560px;
   min-height: 100vh;
   margin: 0 auto;
   /* 상단 노치/상태바 안전영역 확보 (PWA standalone + viewport-fit=cover). 데스크톱은 env=0 → 1rem */
