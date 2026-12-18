@@ -4,11 +4,13 @@ import {
   getCachedCandles,
   getCandleCount,
   getHistoryCandleCount,
+  applyTicksToCandles,
   mapApiCandles,
   mergeChartCandles,
   setCachedCandles,
 } from '../lib/candles';
 import { unwrapResult } from '../lib/parse';
+import type { TradeTick } from './useTradeTicks';
 import type { CandleInterval, CandleRaw, ChartCandle } from '../types';
 
 const CANDLE_POLL_MS = 1000;
@@ -190,6 +192,14 @@ export function useChartCandles(
     runRef.current();
   }, [enabled]);
 
+  // 실시간 체결을 마지막 캔들에 즉시 반영(REST 캔들이 오면 같은 시각 캔들을 덮어써 보정).
+  const applyTicks = useCallback(
+    (ticks: TradeTick[]) => {
+      setCandles((prev) => applyTicksToCandles(prev, ticks, interval));
+    },
+    [interval]
+  );
+
   // 빈 페이지(거래정지·병합 구간, 0가격 필터 등)는 캔들이 없어 프리펜드가 일어나지 않고,
   // 그러면 보이는 범위 변화 이벤트도 없어 다음 로드가 트리거되지 않는다 — 커서만 전진한 채
   // "조회는 끝났는데 아무것도 안 그려지는" 정체가 생긴다. 새 캔들이 나올 때까지 몇 페이지를
@@ -248,5 +258,6 @@ export function useChartCandles(
     hasMoreHistory,
     loadOlder,
     refreshNow,
+    applyTicks,
   };
 }
