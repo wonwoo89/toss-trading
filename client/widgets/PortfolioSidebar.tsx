@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { OpenOrdersPanel } from './OpenOrdersPanel';
 import { PortfolioStats } from './PortfolioStats';
-import { StockLabel } from './StockLabel';
 import { RecentViewedList } from './RecentViewedList';
 import { SegmentedControl } from '../shared/ui/SegmentedControl';
 import { Typography } from '../shared/ui/Typography';
@@ -29,6 +28,108 @@ interface PortfolioSidebarProps {
   holdingsPollIntervalMs?: number;
   holdingsRefreshing?: boolean;
   onCancelOrder: (orderId: string) => Promise<void>;
+}
+
+interface HoldingRowProps {
+  item: HoldingItem;
+  /** Option+숫자 단축키 번호 뱃지(상위 9개, 보이는 목록만). */
+  hotkey?: number;
+  isActive: boolean;
+  /** 평가금액 변동 flash(보이는 목록만). */
+  flash?: 'up' | 'down';
+  /** 숨긴 종목 목록의 행 — 버튼이 '표시'(다시 보이기)로 바뀐다. */
+  hidden?: boolean;
+  onSelect: (symbol: string) => void;
+  onToggleHidden?: (symbol: string) => void;
+}
+
+/**
+ * 보유 종목 한 줄. 숨기기 버튼은 수량 옆(둘째 줄 빈 공간)에 둔다 — 평가금액·종목명과 겹치지 않고,
+ * 보이지 않을 때도 레이아웃을 흔들지 않는다(hover/focus 시 표시, 터치는 상시 표시).
+ * 행 전체가 클릭 영역이라 <button> 안에 <button> 을 둘 수 없어 role="button" 인 div 를 쓴다.
+ */
+function HoldingRow({
+  item,
+  hotkey,
+  isActive,
+  flash,
+  hidden = false,
+  onSelect,
+  onToggleHidden,
+}: HoldingRowProps) {
+  return (
+    <li className="portfolio-holding-row">
+      <div
+        role="button"
+        tabIndex={0}
+        className={`portfolio-holding-item${hidden ? ' is-hidden' : ''}${isActive ? ' is-active' : ''}`}
+        onClick={() => onSelect(item.symbol)}
+        onKeyDown={(event) => {
+          if (event.target !== event.currentTarget) return;
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            onSelect(item.symbol);
+          }
+        }}
+      >
+        <div className="portfolio-holding-item__main">
+          <span className="portfolio-holding-item__label-group">
+            {hotkey !== undefined && (
+              <Typography
+                size={10}
+                className="portfolio-holding-item__hotkey"
+                aria-hidden="true"
+                title={`Option+${hotkey} 로 이동`}
+              >
+                {hotkey}
+              </Typography>
+            )}
+            <Typography size={14} className="portfolio-holding-item__symbol">
+              {item.symbol}
+            </Typography>
+            {item.name && (
+              <Typography size={12} truncate className="portfolio-holding-item__name">
+                {item.name}
+              </Typography>
+            )}
+          </span>
+          <Typography
+            size={14}
+            className={`portfolio-holding-item__value ${flash ? `price-flash-${flash}` : ''}`}
+          >
+            {formatUsd(item.marketValue)}
+          </Typography>
+        </div>
+        <div className="portfolio-holding-item__meta">
+          <span className="portfolio-holding-item__qty-group">
+            <Typography size={12} className="portfolio-holding-item__qty">
+              {item.quantity.toLocaleString('en-US', { maximumFractionDigits: 4 })}주
+            </Typography>
+            {onToggleHidden && (
+              <button
+                type="button"
+                className="portfolio-holding-hide"
+                title={hidden ? '자산에 다시 표시' : '자산에서 숨기기'}
+                aria-label={`${item.symbol} ${hidden ? '자산에 다시 표시' : '자산에서 숨기기'}`}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onToggleHidden(item.symbol);
+                }}
+              >
+                {hidden ? '표시' : '숨기기'}
+              </button>
+            )}
+          </span>
+          <Typography
+            size={12}
+            className={`portfolio-holding-item__pl ${getKrProfitLossClass(item.profitLoss) ?? ''}`}
+          >
+            {formatProfitLoss(item.profitLoss, item.profitLossRate)}
+          </Typography>
+        </div>
+      </div>
+    </li>
+  );
 }
 
 export function PortfolioSidebar({
@@ -163,60 +264,15 @@ export function PortfolioSidebar({
                     const hotkey = index < 9 ? index + 1 : undefined;
 
                     return (
-                      <li key={item.symbol} className="portfolio-holding-row">
-                        <button
-                          type="button"
-                          className={`portfolio-holding-item${isActive ? ' is-active' : ''}`}
-                          onClick={() => goToStock(item.symbol)}
-                        >
-                          <div className="portfolio-holding-item__main">
-                            <span className="portfolio-holding-item__label-group">
-                              {hotkey !== undefined && (
-                                <Typography
-                                  size={10}
-                                  className="portfolio-holding-item__hotkey"
-                                  aria-hidden="true"
-                                  title={`Option+${hotkey} 로 이동`}
-                                >
-                                  {hotkey}
-                                </Typography>
-                              )}
-                              <StockLabel symbol={item.symbol} />
-                            </span>
-                            <Typography
-                              size={14}
-                              className={`portfolio-holding-item__value ${flashes[item.symbol] ? `price-flash-${flashes[item.symbol]}` : ''}`}
-                            >
-                              {formatUsd(item.marketValue)}
-                            </Typography>
-                          </div>
-                          <div className="portfolio-holding-item__meta">
-                            <Typography size={12} className="portfolio-holding-item__qty">
-                              {item.quantity.toLocaleString('en-US', {
-                                maximumFractionDigits: 4,
-                              })}
-                              주
-                            </Typography>
-                            <Typography
-                              size={12}
-                              className={`portfolio-holding-item__pl ${getKrProfitLossClass(item.profitLoss) ?? ''}`}
-                            >
-                              {formatProfitLoss(item.profitLoss, item.profitLossRate)}
-                            </Typography>
-                          </div>
-                        </button>
-                        {onToggleHidden && (
-                          <button
-                            type="button"
-                            className="portfolio-holding-hide"
-                            title="자산에서 숨기기"
-                            aria-label={`${item.symbol} 자산에서 숨기기`}
-                            onClick={() => onToggleHidden(item.symbol)}
-                          >
-                            숨기기
-                          </button>
-                        )}
-                      </li>
+                      <HoldingRow
+                        key={item.symbol}
+                        item={item}
+                        hotkey={hotkey}
+                        isActive={isActive}
+                        flash={flashes[item.symbol]}
+                        onSelect={goToStock}
+                        onToggleHidden={onToggleHidden}
+                      />
                     );
                   })}
                 </ul>
@@ -242,45 +298,14 @@ export function PortfolioSidebar({
                         const isActive = item.symbol.toUpperCase() === activeSymbol?.toUpperCase();
 
                         return (
-                          <li key={item.symbol} className="portfolio-holding-row">
-                            <button
-                              type="button"
-                              className={`portfolio-holding-item is-hidden${isActive ? ' is-active' : ''}`}
-                              onClick={() => goToStock(item.symbol)}
-                            >
-                              <div className="portfolio-holding-item__main">
-                                <StockLabel symbol={item.symbol} />
-                                <Typography size={14} className="portfolio-holding-item__value">
-                                  {formatUsd(item.marketValue)}
-                                </Typography>
-                              </div>
-                              <div className="portfolio-holding-item__meta">
-                                <Typography size={12} className="portfolio-holding-item__qty">
-                                  {item.quantity.toLocaleString('en-US', {
-                                    maximumFractionDigits: 4,
-                                  })}
-                                  주
-                                </Typography>
-                                <Typography
-                                  size={12}
-                                  className={`portfolio-holding-item__pl ${getKrProfitLossClass(item.profitLoss) ?? ''}`}
-                                >
-                                  {formatProfitLoss(item.profitLoss, item.profitLossRate)}
-                                </Typography>
-                              </div>
-                            </button>
-                            {onToggleHidden && (
-                              <button
-                                type="button"
-                                className="portfolio-holding-hide"
-                                title="자산에 다시 표시"
-                                aria-label={`${item.symbol} 자산에 다시 표시`}
-                                onClick={() => onToggleHidden(item.symbol)}
-                              >
-                                표시
-                              </button>
-                            )}
-                          </li>
+                          <HoldingRow
+                            key={item.symbol}
+                            item={item}
+                            hidden
+                            isActive={isActive}
+                            onSelect={goToStock}
+                            onToggleHidden={onToggleHidden}
+                          />
                         );
                       })}
                     </ul>
