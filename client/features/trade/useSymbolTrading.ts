@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useTradeTicks, type TradeTick } from '../../shared/hooks/useTradeTicks';
+import {
+  useMarketStream,
+  type OrderbookSnapshot,
+  type TradeTick,
+} from '../../shared/hooks/useMarketStream';
 import { useOrderEvents } from '../../shared/hooks/useOrderEvents';
 import { usePolling } from '../../shared/hooks/usePolling';
 import { useChartCandles } from '../../shared/hooks/useChartCandles';
@@ -76,6 +80,10 @@ export const CANDLE_POLL_MS = 500;
 // 유실·누적 거래량 보정용으로만 느리게 돈다. 체결이 끊기거나 한산한 종목은 기존 500ms 로 되돌아간다.
 export const CANDLE_POLL_WITH_TICKS_MS = 3000;
 export const CANDLE_TICK_FRESH_MS = 5000;
+// 실시간 호가(WebSocket)가 최근 MARKET_BOOK_FRESH_MS 안에 들어오고 있으면 시세 스냅샷 폴링
+// (prices + orderbook + trades)은 유실 보정용으로만 느리게 돈다. 호가가 한산하면 기존 500ms 로 되돌아간다.
+export const MARKET_POLL_WITH_STREAM_MS = 3000;
+export const MARKET_BOOK_FRESH_MS = 5000;
 export const TRADE_POLL_MS = 15000;
 export const HOLDINGS_POLL_MS = 2000;
 
@@ -294,6 +302,8 @@ export function useSymbolTrading(
   // 렌더마다 최신 symbol. 종목 변경 후 늦게 도착한 이전 종목 시세(stale)를 폐기하는 데 사용.
   const latestSymbolRef = useRef(symbol);
   latestSymbolRef.current = symbol;
+  // 마지막 실시간 호가 수신 시각(종목별) — 시세 폴링 주기 결정에 사용.
+  const lastBookRef = useRef<{ symbol: string | null; at: number }>({ symbol: null, at: 0 });
 
   const marketFetcher = useCallback(async () => {
     if (!symbol) return undefined;
@@ -323,6 +333,8 @@ export function useSymbolTrading(
           timestamp: t.timestamp,
         })),
         price: computedPrice,
+        // REST 응답 도착 시각 — 이보다 나중에 온 실시간 호가/체결만 위에 덮어쓴다.
+        receivedAt: Date.now(),
       };
     } catch {
       // 시세 조회 실패 시 undefined 반환 → usePolling 이 직전 시세를 유지(깜빡임 방지).
@@ -379,7 +391,11 @@ export function useSymbolTrading(
 
   const marketPolling = usePolling({
     fetcher: marketFetcher,
-    intervalMs: MARKET_POLL_MS,
+    intervalMs: () =>
+      lastBookRef.current.symbol === latestSymbolRef.current &&
+      Date.now() - lastBookRef.current.at < MARKET_BOOK_FRESH_MS
+        ? MARKET_POLL_WITH_STREAM_MS
+        : MARKET_POLL_MS,
     enabled: effectiveLiveMarketEnabled,
     resetKey: symbol ?? '',
     options: { initialDelayMs: MARKET_INITIAL_DELAY_MS },
@@ -410,9 +426,13 @@ export function useSymbolTrading(
     symbol: '',
     items: [],
   });
-  useTradeTicks(
-    contextIsReady && symbol && effectiveLiveMarketEnabled ? symbol : null,
-    (ticks) => {
+  const [liveBook, setLiveBook] = useState<{
+    symbol: string;
+    book: OrderbookSnapshot | null;
+    at: number;
+  }>({ symbol: '', book: null, at: 0 });
+  useMarketStream(contextIsReady && symbol && effectiveLiveMarketEnabled ? symbol : null, {
+    onTicks: (ticks) => {
       const target = latestSymbolRef.current ?? '';
       lastTickRef.current = { symbol: latestSymbolRef.current ?? null, at: Date.now() };
       candlesData.applyTicks(ticks);
@@ -422,29 +442,47 @@ export function useSymbolTrading(
         return { symbol: target, items: [...ticks].reverse().concat(kept).slice(0, 30) };
       });
     },
-    () => {
+    onOrderbook: (book) => {
+      const target = latestSymbolRef.current ?? '';
+      const now = Date.now();
+      lastBookRef.current = { symbol: target, at: now };
+      setLiveBook({ symbol: target, book, at: now });
+    },
+    onResync: () => {
       marketPolling.refreshNow?.();
       candlesData.refreshNow?.();
-    }
-  );
+    },
+  });
 
   // REST 시세 + 그보다 새로운 실시간 체결(현재가·체결 목록)을 합친 값. 화면은 이 값을 쓴다.
   const liveMarket = useMemo(() => {
     const base = marketPolling.data;
-    if (!base || liveTicks.symbol !== (symbol ?? '') || liveTicks.items.length === 0) return base;
-    // REST 가 이미 담고 있는 체결(시각이 같거나 이전)은 중복이라 제외 — 체결 시각은 초 단위.
-    const newestRest = base.trades.length ? Date.parse(base.trades[0].timestamp) : 0;
-    const fresh = liveTicks.items.filter((t) => Date.parse(t.timestamp) > newestRest);
-    if (fresh.length === 0) return base;
-    return {
-      ...base,
-      price: fresh[0].price,
-      trades: [
-        ...fresh.map((t) => ({ price: t.price, quantity: t.quantity, timestamp: t.timestamp })),
-        ...base.trades,
-      ].slice(0, 30),
-    };
-  }, [marketPolling.data, liveTicks, symbol]);
+    if (!base) return base;
+    const current = symbol ?? '';
+    let merged = base;
+
+    // 실시간 호가: REST 응답보다 나중에 도착한 것만 덮어쓴다(전체 스냅샷이라 통째로 교체).
+    if (liveBook.symbol === current && liveBook.book && liveBook.at >= (base.receivedAt ?? 0)) {
+      merged = { ...merged, bids: liveBook.book.bids, asks: liveBook.book.asks };
+    }
+
+    if (liveTicks.symbol === current && liveTicks.items.length > 0) {
+      // REST 가 이미 담고 있는 체결(시각이 같거나 이전)은 중복이라 제외 — 체결 시각은 초 단위.
+      const newestRest = base.trades.length ? Date.parse(base.trades[0].timestamp) : 0;
+      const fresh = liveTicks.items.filter((t) => Date.parse(t.timestamp) > newestRest);
+      if (fresh.length > 0) {
+        merged = {
+          ...merged,
+          price: fresh[0].price,
+          trades: [
+            ...fresh.map((t) => ({ price: t.price, quantity: t.quantity, timestamp: t.timestamp })),
+            ...base.trades,
+          ].slice(0, 30),
+        };
+      }
+    }
+    return merged;
+  }, [marketPolling.data, liveTicks, liveBook, symbol]);
 
   // 폐장일 candles 1회 후 플래그 (차트 데이터 도착 시) — candlesData 선언 후에 위치
   useEffect(() => {

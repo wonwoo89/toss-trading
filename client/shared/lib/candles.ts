@@ -1,5 +1,5 @@
 import { toNumber } from './parse';
-import type { TradeTick } from '../hooks/useTradeTicks';
+import type { TradeTick } from '../hooks/useMarketStream';
 import type { CandleInterval, CandleRaw, ChartCandle } from '../types';
 
 export function getCandleCount(interval: CandleInterval) {
