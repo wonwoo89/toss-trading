@@ -1306,7 +1306,10 @@ textarea {
 /* '최근' 탭 — 조회한 종목(티커 + 한글명 + 보유 수량) */
 .recent-viewed-item {
   display: flex;
+  /* .portfolio-holding-item 의 column 을 덮어써야 티커/이름과 수량이 한 줄에 좌우로 정렬된다 */
+  flex-direction: row;
   align-items: center;
+  text-align: left;
   justify-content: space-between;
   gap: 0.6rem;
 }
@@ -1314,7 +1317,9 @@ textarea {
 .recent-viewed-item__label {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   min-width: 0;
+  flex: 1;
   gap: 0.1rem;
 }
 
@@ -1323,6 +1328,7 @@ textarea {
 }
 
 .recent-viewed-item__name {
+  max-width: 100%;
   color: var(--text-secondary);
 }
 
@@ -1340,16 +1346,21 @@ textarea {
   color: var(--text-primary);
 }
 
-/* 숨김 토글: 보유 행에 hover/focus 시 우상단에 작은 버튼 노출 */
+/* 숨김 토글: 수량 옆(둘째 줄 빈 공간)에 둔다 — 평가금액·종목명과 겹치지 않는다.
+   hover/focus 시에만 보이고, 보이지 않을 때도 자리를 차지해 레이아웃이 흔들리지 않는다. */
 .portfolio-holding-row {
   position: relative;
 }
 
+.portfolio-holding-item__qty-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
 .portfolio-holding-hide {
-  position: absolute;
-  top: 0.4rem;
-  right: 0.4rem;
-  padding: 0.1rem 0.4rem;
+  padding: 0.05rem 0.4rem;
   font-size: 0.7rem;
   line-height: 1.4;
   color: var(--text-secondary);
@@ -1371,20 +1382,36 @@ textarea {
   border-color: var(--text-secondary);
 }
 
-/* 터치 기기(hover 없음): 숨기기 버튼을 hover 로 노출하면 첫 탭이 hover 로 소비되어
-   "두 번 탭해야 선택" 문제가 생긴다. → 터치에서는 상시 표시하고 우측에 공간을 확보해
-   본문과 겹치지 않게 한다. 단일 탭으로 항목 선택, 숨기기 칩 탭으로 숨김. */
+/* 터치 기기(hover 없음): hover 로 노출하면 첫 탭이 hover 로 소비되어 "두 번 탭해야 선택"
+   문제가 생긴다. → 터치에서는 상시 표시. 수량 옆에 있어 본문과 겹치지 않는다. */
 @media (hover: none) {
-  .portfolio-holding-item {
-    padding-right: 3.6rem;
-  }
-
   .portfolio-holding-hide {
     opacity: 1;
-    top: 50%;
-    bottom: auto;
-    transform: translateY(-50%);
   }
+}
+
+/* '최근' 탭의 ✕ 는 행 우측 끝에 두고, 보유 수량 텍스트와 겹치지 않게 행 우측에 여백을 확보 */
+.recent-viewed-row .recent-viewed-remove {
+  position: absolute;
+  top: 50%;
+  right: 0.4rem;
+  transform: translateY(-50%);
+  padding: 0.1rem 0.4rem;
+}
+
+.recent-viewed-row .recent-viewed-item {
+  padding-right: 2.2rem;
+}
+
+/* 종목명(한글) — 티커 옆에 작게, 길면 말줄임 */
+.portfolio-holding-item__symbol {
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.portfolio-holding-item__name {
+  min-width: 0;
+  color: var(--text-secondary);
 }
 
 .portfolio-holding-item.is-hidden {

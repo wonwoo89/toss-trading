@@ -83,7 +83,7 @@ export function RecentViewedList({ holdings, activeSymbol, onSelect }: RecentVie
           const isActive = entry.symbol === activeSymbol?.toUpperCase();
           const quantity = heldQuantity.get(entry.symbol);
           return (
-            <li key={entry.symbol} className="portfolio-holding-row">
+            <li key={entry.symbol} className="portfolio-holding-row recent-viewed-row">
               <button
                 type="button"
                 className={`portfolio-holding-item recent-viewed-item${isActive ? ' is-active' : ''}`}
@@ -107,7 +107,7 @@ export function RecentViewedList({ holdings, activeSymbol, onSelect }: RecentVie
               </button>
               <button
                 type="button"
-                className="portfolio-holding-hide"
+                className="portfolio-holding-hide recent-viewed-remove"
                 title="목록에서 제거"
                 aria-label={`${entry.symbol} 최근 목록에서 제거`}
                 onClick={() => removeViewedSymbol(entry.symbol)}
