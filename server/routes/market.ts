@@ -9,6 +9,7 @@ import {
 import { fetchSourceCandles } from '../lib/fetch-source-candles.js';
 import { searchStocks } from '../lib/stock-search.js';
 import { tossRequest } from '../lib/toss-client.js';
+import { getTradeHalts } from '../lib/trade-halts.js';
 
 export const marketRouter = Router();
 
@@ -23,6 +24,15 @@ marketRouter.get('/stocks/search', async (req, res, next) => {
     const limit = req.query.limit ? Math.min(Number(req.query.limit), 20) : undefined;
     const results = await searchStocks(q, limit);
     res.json({ result: results });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Nasdaq 거래정지 피드(외부 출처) — 종목별 최근 정지 1건. 서버에서 20초 캐시.
+marketRouter.get('/halts', async (_req, res, next) => {
+  try {
+    res.json({ result: await getTradeHalts() });
   } catch (error) {
     next(error);
   }

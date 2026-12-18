@@ -17,6 +17,7 @@ import type {
   SellableQuantityRaw,
   StockInfo,
   StockWarningRaw,
+  TradeHaltRaw,
   TradeRaw,
 } from '../types';
 
@@ -111,6 +112,8 @@ async function request<T>(
 
 export const api = {
   getAccounts: () => request<ApiEnvelope<Account[]>>('/account/accounts'),
+  // Nasdaq 거래정지 피드(외부 출처, BFF 20초 캐시) — 종목별 최근 정지 1건.
+  getTradeHalts: () => request<ApiEnvelope<TradeHaltRaw[]>>('/market/halts'),
   getHoldings: (accountSeq?: string) =>
     request<ApiEnvelope<HoldingsRaw>>('/account/holdings', { accountSeq }),
   getBuyingPower: (accountSeq?: string) =>

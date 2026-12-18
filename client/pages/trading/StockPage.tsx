@@ -17,6 +17,7 @@ import { SymbolSearch } from '../../widgets/SymbolSearch';
 import { Button } from '../../shared/ui/Button';
 import { RecentSearchChips } from '../../widgets/RecentSearchChips';
 import { getLastSelectedSymbol, setLastSelectedSymbol } from '../../shared/lib/lastSymbolPreference';
+import { addViewedSymbol } from '../../shared/lib/viewedSymbolsPreference';
 import {
   clampOrderbookSplitRatio,
   clearStoredOrderbookSplitRatio,
@@ -68,6 +69,11 @@ export function StockPage() {
   });
 
   useFocusOnSymbol(symbol, layoutRef);
+
+  // 종목 화면에 진입할 때마다(검색·보유 종목·칩바·단축키 등 경로 무관) '최근' 탭에 기록.
+  useEffect(() => {
+    if (symbol) addViewedSymbol(symbol);
+  }, [symbol]);
 
   const { showToast } = useToast();
 

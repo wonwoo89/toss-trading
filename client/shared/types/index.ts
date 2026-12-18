@@ -242,6 +242,19 @@ export interface OrderSubmitResult {
   };
 }
 
+/** Nasdaq 거래정지 피드(BFF `/market/halts`) — 종목별 최근 정지 1건. 시각은 epoch ms. */
+export interface TradeHaltRaw {
+  symbol: string;
+  name: string;
+  market: string;
+  reasonCode: string;
+  haltedAt: number | null;
+  /** 시세 재개 예정/실제 시각. 없으면 재개 일정 미정. */
+  resumptionQuoteAt: number | null;
+  /** 거래 재개 시각 — 값이 있으면 이미 재개됨. */
+  resumptionTradeAt: number | null;
+}
+
 export type CandleInterval = '1m' | '5m' | '10m' | '15m' | '30m' | '1d' | '1w' | '1M';
 
 export const CANDLE_INTERVALS: { value: CandleInterval; label: string }[] = [
