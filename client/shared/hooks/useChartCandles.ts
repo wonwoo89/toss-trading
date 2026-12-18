@@ -10,7 +10,7 @@ import {
   setCachedCandles,
 } from '../lib/candles';
 import { unwrapResult } from '../lib/parse';
-import type { TradeTick } from './useTradeTicks';
+import type { TradeTick } from './useMarketStream';
 import type { CandleInterval, CandleRaw, ChartCandle } from '../types';
 
 const CANDLE_POLL_MS = 1000;
