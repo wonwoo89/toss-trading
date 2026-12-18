@@ -83,3 +83,24 @@ export function setStoredChartViewport(fitKey: string, viewport: ChartViewport) 
     // ignore storage write errors
   }
 }
+
+const BAR_SPACING_KEY = 'toss-trading:chart-bar-spacing';
+
+/** 종목·간격과 무관하게 공유하는 마지막 캔들 확대 수치(barSpacing, px/봉). */
+export function getStoredChartBarSpacing(): number | null {
+  try {
+    const value = Number(localStorage.getItem(BAR_SPACING_KEY));
+    return Number.isFinite(value) && value > 0 && value <= 100 ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+export function setStoredChartBarSpacing(barSpacing: number) {
+  if (!Number.isFinite(barSpacing) || barSpacing <= 0 || barSpacing > 100) return;
+  try {
+    localStorage.setItem(BAR_SPACING_KEY, String(barSpacing));
+  } catch {
+    // ignore storage write errors
+  }
+}

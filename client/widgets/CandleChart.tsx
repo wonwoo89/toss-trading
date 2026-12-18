@@ -29,6 +29,8 @@ import type { VolumeProfileMode } from '../shared/lib/volumeProfileVisiblePrefer
 import { buildVolumeProfile } from '../shared/lib/volumeProfile';
 import { useTheme } from '../app/providers/ThemeContext';
 import {
+  getStoredChartBarSpacing,
+  setStoredChartBarSpacing,
   getStoredChartViewport,
   setStoredChartViewport,
   type ChartViewport,
@@ -212,7 +214,11 @@ function formatKstTickMark(time: Time, tickMarkType: TickMarkType): string {
     case TickMarkType.Month:
       return date.toLocaleDateString('ko-KR', { month: 'short', timeZone: CHART_TZ });
     case TickMarkType.DayOfMonth:
-      return date.toLocaleDateString('ko-KR', { day: 'numeric', month: 'numeric', timeZone: CHART_TZ });
+      return date.toLocaleDateString('ko-KR', {
+        day: 'numeric',
+        month: 'numeric',
+        timeZone: CHART_TZ,
+      });
     case TickMarkType.TimeWithSeconds:
       return date.toLocaleTimeString('ko-KR', {
         hour: '2-digit',
@@ -471,7 +477,8 @@ function enforceRealtimeRightMargin(chart: IChartApi, lastBarIndex: number) {
   const marginBars = getMarginBars(chart, barSpacing);
   const span = lr.to - lr.from;
   const desiredTo = lastBarIndex + marginBars;
-  const desiredFrom = Math.max(0, desiredTo - span);
+  // 캔들이 화면보다 적어도 마지막 봉을 항상 같은 위치(오른쪽 1/3 여백)에 둔다 — 왼쪽이 비는 쪽이 자연스럽다.
+  const desiredFrom = desiredTo - span;
   const actualTo = desiredFrom + span;
   chart.timeScale().setVisibleLogicalRange({ from: desiredFrom, to: actualTo });
   chart.timeScale().applyOptions({
@@ -634,6 +641,8 @@ export function CandleChart({
   // 보이는 순간(ResizeObserver 폭 > 0) 수행한다 — 폭 0에서 fitContent 하면 스케일이 깨진다.
   const needsInitOnVisibleRef = useRef(false);
   const lastBarIndexRef = useRef(0);
+  const suppressSpacingSaveRef = useRef(false);
+  const lastSavedSpacingRef = useRef<number | null>(null);
   const chartWidthRef = useRef(0);
   // 보이는 범위 내 최고/최저 마커 — 팬/줌 시 rAF 로 스로틀해 갱신.
   const markersApiRef = useRef<ISeriesMarkersPluginApi<Time> | null>(null);
@@ -676,6 +685,32 @@ export function CandleChart({
     viewportInitializedRef.current = true;
     // 저장된 뷰포트가 스케일 붕괴 스냅샷(과거 버그로 저장된 오염 데이터 포함)이면 버리고
     // 전체 fit 으로 자가 치유한다.
+    // 종목이 바뀌어도 방금 보던 확대 수치(barSpacing)를 유지한다 — 항상 실시간(최신 봉) 위치로 연다.
+    suppressSpacingSaveRef.current = true;
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        suppressSpacingSaveRef.current = false;
+      })
+    );
+    const sharedSpacing = getStoredChartBarSpacing();
+    if (sharedSpacing) {
+      applyViewportSpacing(
+        chart,
+        {
+          timeFrom: 0,
+          timeTo: 1,
+          logicalFrom: 0,
+          logicalTo: 1,
+          barSpacing: sharedSpacing,
+          lastBarIndex,
+        },
+        { forceRealtimeMargin: true }
+      );
+      requestAnimationFrame(() => {
+        enforceRealtimeRightMargin(chart, lastBarIndex);
+      });
+      return;
+    }
     if (pending && isUsableViewport(pending, lastBarIndex)) {
       applyViewportSpacing(chart, pending);
       requestAnimationFrame(() => {
@@ -935,6 +970,19 @@ export function CandleChart({
         }
       }
 
+      // 사용자가 확대/축소한 수치를 종목 공통으로 저장(팬/리사이즈는 width/span 이 같아 무시된다).
+      if (viewportInitializedRef.current && !suppressSpacingSaveRef.current && span > 0) {
+        const width = getTimeScaleWidth(chart);
+        if (width > 0) {
+          const spacing = width / (span + 1);
+          const last = lastSavedSpacingRef.current;
+          if (last === null || Math.abs(spacing - last) / last > 0.005) {
+            lastSavedSpacingRef.current = spacing;
+            setStoredChartBarSpacing(spacing);
+          }
+        }
+      }
+
       // 보이는 범위가 바뀔 때마다 범위 내 최고/최저 마커 갱신
       scheduleHighLowMarkersUpdateRef.current();
 
@@ -972,7 +1020,9 @@ export function CandleChart({
 
     // iOS 는 펜슬이 호환 터치 이벤트도 발생시킴 — stylus 터치는 차트 팬으로 넘기지 않는다.
     const blockStylusTouch = (e: TouchEvent) => {
-      const t = (e.touches[0] ?? e.changedTouches[0]) as (Touch & { touchType?: string }) | undefined;
+      const t = (e.touches[0] ?? e.changedTouches[0]) as
+        | (Touch & { touchType?: string })
+        | undefined;
       if (t?.touchType === 'stylus') {
         e.preventDefault();
         e.stopPropagation();
@@ -1008,7 +1058,12 @@ export function CandleChart({
         lastPrice: price as number,
       };
       if (hit >= 0 && lines[hit].orderId && onReviseOrderRef.current) {
-        pen = { ...base, mode: 'order', stroke: { kind: 'free', price: 0, points: [] }, orderIndex: hit };
+        pen = {
+          ...base,
+          mode: 'order',
+          stroke: { kind: 'free', price: 0, points: [] },
+          orderIndex: hit,
+        };
         return;
       }
       const time = chart.timeScale().coordinateToTime(x);
@@ -1061,7 +1116,10 @@ export function CandleChart({
         const priceLine = orderPriceLinesRef.current[session.orderIndex];
         const revised = floorToTick(session.lastPrice);
         const meaningfulMove =
-          !canceled && line && revised !== undefined && moved >= 8 &&
+          !canceled &&
+          line &&
+          revised !== undefined &&
+          moved >= 8 &&
           Math.abs(revised - line.price) / line.price > 0.0005;
         if (!meaningfulMove) {
           priceLine?.applyOptions({ price: line?.price ?? session.startPrice });
@@ -1400,7 +1458,10 @@ export function CandleChart({
           lineWidth: 1 as const,
           lineStyle: LineStyle.Dashed,
           axisLabelVisible: true,
-          title: order.quantity !== undefined && order.quantity > 0 ? `${label} ${order.quantity}주` : label,
+          title:
+            order.quantity !== undefined && order.quantity > 0
+              ? `${label} ${order.quantity}주`
+              : label,
           axisLabelColor: color,
           axisLabelTextColor: '#ffffff',
         })
@@ -1478,7 +1539,8 @@ export function CandleChart({
     const axisIntervalSec =
       parseMinuteIntervalSec(candleInterval) ??
       (sortedCandles.length >= 2
-        ? sortedCandles[sortedCandles.length - 1].time - sortedCandles[sortedCandles.length - 2].time
+        ? sortedCandles[sortedCandles.length - 1].time -
+          sortedCandles[sortedCandles.length - 2].time
         : null);
     const futureAxis =
       axisIntervalSec && axisIntervalSec > 0
@@ -1643,7 +1705,10 @@ export function CandleChart({
               {formatOhlcLegendValue(hoveredCandle.low, hoveredCandle.open, currency)}
             </Typography>
           </Typography>
-          <Typography size={12} className={`chart-ohlc-legend__item${isUpCandle ? ' up' : ' down'}`}>
+          <Typography
+            size={12}
+            className={`chart-ohlc-legend__item${isUpCandle ? ' up' : ' down'}`}
+          >
             종가{' '}
             <Typography as="strong" size={12}>
               {formatOhlcLegendValue(hoveredCandle.close, hoveredCandle.open, currency)}
@@ -1651,7 +1716,10 @@ export function CandleChart({
           </Typography>
           {hoveredCandle.volume !== undefined && (
             <Typography size={12} className="chart-ohlc-legend__item">
-              거래량 <Typography as="strong" size={12}>{formatVolume(hoveredCandle.volume)}</Typography>
+              거래량{' '}
+              <Typography as="strong" size={12}>
+                {formatVolume(hoveredCandle.volume)}
+              </Typography>
             </Typography>
           )}
         </div>
