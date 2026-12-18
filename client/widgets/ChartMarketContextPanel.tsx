@@ -12,12 +12,14 @@ import { type MicrostructureBias } from '../shared/lib/marketMicrostructure';
 import { formatUsd } from '../shared/lib/formatHoldings';
 import { Typography } from '../shared/ui/Typography';
 import { formatWarningSummary } from '../shared/lib/warningLabels';
+import { describeHalt, shouldShowHalt } from '../shared/lib/tradeHalts';
 import { resolveUsMarketSession, type UsMarketSessionKind } from '../shared/lib/usMarketCalendar';
 import type {
   CandleInterval,
   ChartCandle,
   CommissionRaw,
   HoldingItem,
+  TradeHaltRaw,
   UsMarketCalendarRaw,
 } from '../shared/types';
 
@@ -34,6 +36,8 @@ interface ChartMarketContextPanelProps {
   targetProfitRatePercent: number;
   commissions?: CommissionRaw[];
   warnings?: string[];
+  /** Nasdaq 거래정지 정보(현재 종목). */
+  halt?: TradeHaltRaw;
 }
 
 interface ContextMetric {
@@ -109,6 +113,7 @@ export function ChartMarketContextPanel({
   targetProfitRatePercent,
   commissions = [],
   warnings = [],
+  halt,
 }: ChartMarketContextPanelProps) {
   const [now, setNow] = useState(() => new Date());
 
@@ -160,6 +165,7 @@ export function ChartMarketContextPanel({
   );
 
   const warningSummary = formatWarningSummary(warnings);
+  const haltSummary = shouldShowHalt(halt, now.getTime()) ? describeHalt(halt, now.getTime()) : null;
 
   const sessionDetail = session.unavailable
     ? (calendarError ??
@@ -219,6 +225,21 @@ export function ChartMarketContextPanel({
               </Typography>
               <Typography size={12} className="market-context__metric-value">{position.distanceToTargetLabel}</Typography>
             </span>
+          </div>
+        </div>
+      )}
+
+      {haltSummary && (
+        <div className="market-context__row">
+          <Typography size={12} className="market-context__row-label">거래정지</Typography>
+          <div className="market-context__row-content">
+            <Typography
+              size={12}
+              className={`market-context__halt ${haltSummary.active ? 'market-context__halt--active' : 'market-context__halt--resumed'}`}
+            >
+              {haltSummary.status}
+            </Typography>
+            <Typography size={12} className="market-context__detail">{haltSummary.detail}</Typography>
           </div>
         </div>
       )}

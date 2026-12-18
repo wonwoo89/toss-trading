@@ -3,6 +3,7 @@ import { lazy, Suspense, useMemo, useState } from 'react';
 const CandleChart = lazy(() =>
   import('./CandleChart').then((m) => ({ default: m.CandleChart }))
 );
+import { useTradeHalt } from '../shared/hooks/useTradeHalt';
 import { ChartMarketContextPanel } from './ChartMarketContextPanel';
 import { ChartOptionsMenu } from './ChartOptionsMenu';
 import { Button } from '../shared/ui/Button';
@@ -96,6 +97,7 @@ export function MarketPanel({
   orderBookToggle,
   onReviseOrder,
 }: MarketPanelProps) {
+  const tradeHalt = useTradeHalt(symbol);
   // 현재 종목의 미체결 지정가 주문 — 차트에 평단선처럼 점선 가격선으로 표시.
   const chartOpenOrderLines = useMemo(
     () =>
@@ -242,6 +244,7 @@ export function MarketPanel({
             targetProfitRatePercent={targetProfitRatePercent}
             commissions={commissions}
             warnings={warnings}
+            halt={tradeHalt}
           />
         </div>
       </div>
