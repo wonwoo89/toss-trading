@@ -294,7 +294,6 @@ export function OrderForm({
   // 이 종목 미체결 전체 취소 — 자산 탭을 오가지 않고 주문폼에서 바로 정리.
   const handleCancelAllOrders = async () => {
     if (!onCancelAllOrders || cancelingAll || openOrderCount === 0) return;
-    if (!window.confirm(`이 종목의 미체결 주문 ${openOrderCount}건을 모두 취소할까요?`)) return;
     setCancelingAll(true);
     try {
       const count = await onCancelAllOrders();
