@@ -190,6 +190,16 @@ private struct HoldingsCard: View {
                 Text(store.lastUpdated == nil ? "불러오는 중…" : "보유한 미국 주식이 없습니다.")
                     .font(.system(size: 14)).foregroundStyle(.secondary).padding(.vertical, 8)
             } else {
+                if store.visibleHoldings.count > 1 {
+                    HStack {
+                        Spacer()
+                        Picker("", selection: Binding(get: { store.holdingsSort }, set: { store.holdingsSort = $0 })) {
+                            ForEach(HoldingsSort.allCases) { Text($0.label).tag($0) }
+                        }
+                        .pickerStyle(.menu).labelsHidden().fixedSize().controlSize(.small)
+                        .help("보유 종목 정렬")
+                    }
+                }
                 VStack(spacing: 0) {
                     ForEach(Array(store.visibleHoldings.enumerated()), id: \.element.id) { i, h in
                         if i > 0 { Divider() }

@@ -219,10 +219,18 @@ final class ChartStore: ObservableObject {
 
     private struct SavedViewport: Codable { var visibleBars: Double; var rightMargin: Double }
     private var viewportReady = false
+    /// 초기 보기를 적용한 직후의 visibleBars — 이 값에서 벗어났을 때(=사용자가 줌했을 때)만 공유 줌으로 저장한다.
+    private var appliedBars = 0.0
     private var viewportKey: String?
     private var saveTask: Task<Void, Never>?
 
     private func viewportStorageKey(_ k: String) -> String { "viewport.\(k)" }
+    /// 종목·봉 단위와 무관하게 공유하는 마지막 확대 수치(웹 chart-bar-spacing). 사용자가 직접 줌/팬한 뒤에만 갱신된다.
+    private static let sharedBarsKey = "viewport.sharedVisibleBars"
+    private static func loadSharedBars() -> Double? {
+        let v = UserDefaults.standard.double(forKey: sharedBarsKey)
+        return v.isFinite && v >= 10 && v <= 500 ? v : nil
+    }
 
     /// 저장해도/복원해도 안전한 값인지 — 비정상 스냅샷이 복원돼 차트가 깨지는 것을 막는다.
     private func isUsable(_ v: SavedViewport) -> Bool {
@@ -245,7 +253,12 @@ final class ChartStore: ObservableObject {
         let key = "\(symbol):\(interval.rawValue)"
         viewportKey = key
         var bars = 80.0, margin = 6.0
-        if let d = UserDefaults.standard.data(forKey: viewportStorageKey(key)),
+        if let shared = Self.loadSharedBars() {
+            // 종목을 바꿔도 방금 보던 확대 수치를 유지하고, 항상 최신 봉(오른쪽 1/3 여백) 위치로 연다.
+            // 봉이 화면보다 적어도 마지막 봉은 같은 위치에 놓여 차트가 한쪽으로 벗어나지 않는다.
+            bars = shared
+            margin = bars * Self.rightMarginFraction
+        } else if let d = UserDefaults.standard.data(forKey: viewportStorageKey(key)),
            let saved = try? JSONDecoder().decode(SavedViewport.self, from: d), isUsable(saved) {
             bars = saved.visibleBars
             margin = Self.isNearRealtime(rightMargin: saved.rightMargin, visibleBars: bars)
@@ -258,6 +271,7 @@ final class ChartStore: ObservableObject {
         visibleBars = bars
         rightMargin = margin
         clampViewport()
+        appliedBars = visibleBars
         viewportReady = true
     }
 
@@ -277,6 +291,10 @@ final class ChartStore: ObservableObject {
         let v = SavedViewport(visibleBars: visibleBars, rightMargin: rightMargin)
         guard isUsable(v), let d = try? JSONEncoder().encode(v) else { return }
         UserDefaults.standard.set(d, forKey: viewportStorageKey(key))
+        if abs(v.visibleBars - appliedBars) > 0.01,
+           UserDefaults.standard.double(forKey: Self.sharedBarsKey) != v.visibleBars {
+            UserDefaults.standard.set(v.visibleBars, forKey: Self.sharedBarsKey)
+        }
     }
 
     // MARK: Viewport
