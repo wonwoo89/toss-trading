@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { OpenOrdersPanel } from './OpenOrdersPanel';
 import { PortfolioStats } from './PortfolioStats';
@@ -6,6 +6,12 @@ import { RecentViewedList } from './RecentViewedList';
 import { SegmentedControl } from '../shared/ui/SegmentedControl';
 import { Typography } from '../shared/ui/Typography';
 import { formatProfitLoss, formatUsd, getKrProfitLossClass } from '../shared/lib/formatHoldings';
+import { HOLDINGS_SORT_OPTIONS, sortHoldings, type HoldingsSort } from '../entities/position';
+import {
+  getHoldingsSort,
+  setHoldingsSort,
+  subscribeHoldingsSort,
+} from '../shared/lib/holdingsSortPreference';
 import type { HoldingItem, Order } from '../shared/types';
 
 const LIST_TAB_OPTIONS = [
@@ -151,6 +157,9 @@ export function PortfolioSidebar({
   const [showHidden, setShowHidden] = useState(false);
   // 보유 종목 패널 탭 — 보유 / 최근 조회.
   const [listTab, setListTab] = useState<'holdings' | 'recent'>('holdings');
+  // 보유 목록 정렬 방식(브라우저에 저장). 번호 뱃지와 Option+숫자 단축키도 이 표시 순서를 따른다.
+  const sort = useSyncExternalStore(subscribeHoldingsSort, getHoldingsSort);
+  const sortedHoldings = useMemo(() => sortHoldings(holdings, sort), [holdings, sort]);
 
   // 보유 종목 가치/PL 실시간 flash (UI/UX)
   const prevValuesRef = useRef<Record<string, number>>({});
@@ -185,8 +194,8 @@ export function PortfolioSidebar({
   // Option(Alt) + 1~9 로 보이는 보유종목(표시 순서)으로 빠르게 이동.
   // 입력창 포커스 중에는 무시(다른 단축키와 동일 정책). holdings 는 폴링으로 자주 바뀌므로
   // ref 로 최신값만 참조해 리스너를 재바인딩하지 않는다.
-  const holdingsRef = useRef(holdings);
-  holdingsRef.current = holdings;
+  const holdingsRef = useRef(sortedHoldings);
+  holdingsRef.current = sortedHoldings;
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -252,13 +261,33 @@ export function PortfolioSidebar({
             />
           ) : (
             <>
+              {holdings.length > 1 && (
+                <div className="portfolio-holdings-sort">
+                  <select
+                    className="portfolio-holdings-sort__select"
+                    aria-label="보유 종목 정렬"
+                    value={sort}
+                    onChange={(event) => {
+                      setHoldingsSort(event.target.value as HoldingsSort);
+                      // 포커스가 select 에 남으면 Option+숫자 단축키가 입력창 포커스로 간주돼 막힌다.
+                      event.target.blur();
+                    }}
+                  >
+                    {HOLDINGS_SORT_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
               {holdings.length === 0 ? (
                 <Typography size={14} as="p" className="hint">
                   보유한 미국 주식이 없습니다.
                 </Typography>
               ) : (
                 <ul className="portfolio-holdings-list__items">
-                  {holdings.map((item, index) => {
+                  {sortedHoldings.map((item, index) => {
                     const isActive = item.symbol.toUpperCase() === activeSymbol?.toUpperCase();
                     // Option+1~9 단축키와 대응하는 번호 뱃지(상위 9개, 데스크톱 전용).
                     const hotkey = index < 9 ? index + 1 : undefined;
