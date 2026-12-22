@@ -2111,6 +2111,22 @@ body.is-row-resizing {
   outline: none;
 }
 
+/* 봉 단위: 기본은 셀렉트, 넓은 화면에서는 세그먼티드 컨트롤로 한눈에 나열 */
+.chart-interval-segmented {
+  display: none;
+  flex: 0 0 auto;
+}
+
+@media (min-width: 1600px) {
+  .chart-interval-segmented {
+    display: inline-flex;
+  }
+
+  .chart-interval {
+    display: none;
+  }
+}
+
 .chart-interval option {
   background: var(--bg-panel);
   color: var(--text-primary);

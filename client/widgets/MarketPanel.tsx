@@ -1,3 +1,4 @@
+import { SegmentedControl } from '../shared/ui/SegmentedControl';
 import { lazy, Suspense, useMemo, useState } from 'react';
 // lightweight-charts(차트 청크)를 지연 로드 → 주문폼/시세가 먼저 그려진다.
 const CandleChart = lazy(() =>
@@ -169,6 +170,14 @@ export function MarketPanel({
               onVolumeProfileBinsChange={handleVolumeProfileBinsChange}
               volumeProfileMode={volumeProfileMode}
               onVolumeProfileModeChange={handleVolumeProfileModeChange}
+            />
+            {/* 넓은 화면(CSS 미디어쿼리)에서는 세그먼티드 컨트롤로 나열하고, 좁은 화면에서는 셀렉트를 쓴다. */}
+            <SegmentedControl
+              className="chart-interval-segmented"
+              aria-label="봉 단위"
+              options={CANDLE_INTERVALS}
+              value={candleInterval}
+              onChange={onCandleIntervalChange}
             />
             <select
               className="chart-interval"
