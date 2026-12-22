@@ -19,12 +19,18 @@ function getBackoffMs(error: unknown, rateLimitBackoffMs: number, intervalMs: nu
 
 export function usePolling<T>(params: {
   fetcher: () => Promise<T>;
-  intervalMs: number;
+  /** 폴링 주기(ms). 함수면 다음 폴링을 예약할 때마다 호출한다(실시간 스트림이 정상일 땐 늘리는 등). */
+  intervalMs: number | (() => number);
   enabled?: boolean;
   resetKey?: string | number;
   options?: UsePollingOptions;
 }) {
-  const { fetcher, intervalMs, enabled = true, resetKey, options } = params;
+  const { fetcher, intervalMs: intervalOption, enabled = true, resetKey, options } = params;
+  // 함수 주기는 ref 로 읽는다 — 주기가 바뀌어도 이펙트가 재시작(data 초기화·즉시 재요청)되지 않게.
+  // 숫자 주기는 기존처럼 값이 바뀌면 이펙트를 재시작한다.
+  const intervalRef = useRef(intervalOption);
+  intervalRef.current = intervalOption;
+  const intervalDep = typeof intervalOption === 'number' ? intervalOption : -1;
   const { initialDelayMs = 0, rateLimitBackoffMs = 10_000 } = options ?? {};
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -60,9 +66,16 @@ export function usePolling<T>(params: {
       }, delayMs);
     };
 
+    const currentIntervalMs = () => {
+      const configured = intervalRef.current;
+      return typeof configured === 'function' ? configured() : configured;
+    };
+    // 중복 방지 창은 가장 짧을 수 있는 주기를 기준으로(느려진 주기에서도 안전하게 작게 유지).
     const dedupWindowMs = Math.min(
       DEDUP_WINDOW_MS,
-      intervalMs > 0 ? Math.max(0, intervalMs - 50) : DEDUP_WINDOW_MS
+      typeof intervalRef.current === 'number' && intervalRef.current > 0
+        ? Math.max(0, intervalRef.current - 50)
+        : DEDUP_WINDOW_MS
     );
 
     const run = async (force = false) => {
@@ -72,7 +85,7 @@ export function usePolling<T>(params: {
         if (force) {
           pendingForceRefreshRef.current = true;
         } else {
-          schedule(intervalMs);
+          schedule(currentIntervalMs());
         }
         return;
       }
@@ -94,7 +107,7 @@ export function usePolling<T>(params: {
         setRefreshing(true);
       }
 
-      let nextDelayMs = intervalMs;
+      let nextDelayMs = currentIntervalMs();
 
       try {
         const result = await fetcherRef.current();
@@ -111,7 +124,7 @@ export function usePolling<T>(params: {
       } catch (err) {
         if (!cancelledRef.current) {
           setError(err instanceof Error ? err.message : '알 수 없는 오류가 발생했습니다');
-          nextDelayMs = getBackoffMs(err, rateLimitBackoffMs, intervalMs);
+          nextDelayMs = getBackoffMs(err, rateLimitBackoffMs, currentIntervalMs());
         }
       } finally {
         runningRef.current = false;
@@ -139,7 +152,7 @@ export function usePolling<T>(params: {
       clearTimeout(timerRef.current);
       runRef.current = () => {};
     };
-  }, [enabled, initialDelayMs, intervalMs, rateLimitBackoffMs, resetKey]);
+  }, [enabled, initialDelayMs, intervalDep, rateLimitBackoffMs, resetKey]);
 
   const refreshNow = useCallback(() => {
     if (cancelledRef.current || !enabled) return;

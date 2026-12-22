@@ -1,5 +1,5 @@
 /**
- * 토스 Open API WebSocket 중계 — 주문 이벤트(personal:order) + 실시간 체결(trade:us).
+ * 토스 Open API WebSocket 중계 — 주문 이벤트(personal:order) + 실시간 체결(trade:us) + 호가(orderbook:us).
  *
  * 브라우저는 handshake 에 Authorization 헤더를 실을 수 없고 허용 IP 도 서버 기준이라, BFF 가 토스와
  * 연결을 **하나만** 맺고 구독 항목(계좌·종목)을 SSE 클라이언트에 나눠준다.
@@ -23,12 +23,14 @@ const MAX_BACKOFF_MS = 30_000;
 export type StreamEvent =
   | { kind: 'order'; data: unknown }
   | { kind: 'trade'; data: unknown }
+  | { kind: 'orderbook'; data: unknown }
   | { kind: 'resync'; data?: undefined };
 
 type Listener = (event: StreamEvent) => void;
 
 const ORDER_PREFIX = 'personal:order:';
 const TRADE_PREFIX = 'trade:us:';
+const ORDERBOOK_PREFIX = 'orderbook:us:';
 // 연결당 구독 한도(codes 합산). 초과분(가장 나중에 추가된 종목)은 구독하지 않는다.
 const MAX_SUBSCRIPTIONS = 100;
 
@@ -47,9 +49,15 @@ class TossStream {
     return this.subscribe(`${ORDER_PREFIX}${accountSeq}`, listener);
   }
 
-  /** 미국 종목 실시간 체결 구독. */
-  subscribeTrades(symbol: string, listener: Listener): () => void {
-    return this.subscribe(`${TRADE_PREFIX}${symbol.toUpperCase()}`, listener);
+  /** 미국 종목 시세 구독 — 실시간 체결 + 호가를 한 리스너로 받는다. */
+  subscribeMarket(symbol: string, listener: Listener): () => void {
+    const upper = symbol.toUpperCase();
+    const offTrade = this.subscribe(`${TRADE_PREFIX}${upper}`, listener);
+    const offBook = this.subscribe(`${ORDERBOOK_PREFIX}${upper}`, listener);
+    return () => {
+      offTrade();
+      offBook();
+    };
   }
 
   private subscribe(topic: string, listener: Listener): () => void {
@@ -152,16 +160,23 @@ class TossStream {
     const symbols = topics
       .filter((t) => t.startsWith(TRADE_PREFIX))
       .map((t) => t.slice(TRADE_PREFIX.length));
-    const room = Math.max(0, MAX_SUBSCRIPTIONS - accounts.length);
+    const bookSymbols = topics
+      .filter((t) => t.startsWith(ORDERBOOK_PREFIX))
+      .map((t) => t.slice(ORDERBOOK_PREFIX.length));
+    // 체결·호가는 종목당 각각 1건씩 센다. 한도(codes 합산)를 넘으면 종목 단위로 나중 것부터 뺀다.
+    const room = Math.max(0, Math.floor((MAX_SUBSCRIPTIONS - accounts.length) / 2));
     if (symbols.length > room) {
       console.warn(
-        `[toss-stream] trade subscriptions capped at ${room} (requested ${symbols.length})`
+        `[toss-stream] market subscriptions capped at ${room} symbols (requested ${symbols.length})`
       );
     }
     // 배열이 곧 현재 구독 전체(full-replace). 빈 배열이면 전체 해제.
     const declaration: { type: string; codes: string[] }[] = [];
     if (accounts.length > 0) declaration.push({ type: 'personal:order', codes: accounts });
     if (symbols.length > 0) declaration.push({ type: 'trade:us', codes: symbols.slice(0, room) });
+    if (bookSymbols.length > 0) {
+      declaration.push({ type: 'orderbook:us', codes: bookSymbols.slice(0, room) });
+    }
     ws.send(JSON.stringify(declaration));
   }
 
@@ -182,7 +197,11 @@ class TossStream {
     if (frame.type === 'message' && frame.topic) {
       const set = this.listeners.get(frame.topic);
       if (!set) return;
-      const kind = frame.topic.startsWith(ORDER_PREFIX) ? 'order' : 'trade';
+      const kind = frame.topic.startsWith(ORDER_PREFIX)
+        ? 'order'
+        : frame.topic.startsWith(ORDERBOOK_PREFIX)
+          ? 'orderbook'
+          : 'trade';
       for (const listener of set) listener({ kind, data: frame.data });
       return;
     }
