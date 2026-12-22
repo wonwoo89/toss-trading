@@ -1303,6 +1303,26 @@ textarea {
   color: var(--color-down);
 }
 
+.portfolio-holdings-sort {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0 0.25rem 0.25rem;
+}
+
+.portfolio-holdings-sort__select {
+  padding: 0.15rem 0.4rem;
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.portfolio-holdings-sort__select:hover {
+  color: var(--text-primary);
+}
+
 /* '최근' 탭 — 조회한 종목(티커 + 한글명 + 보유 수량) */
 .recent-viewed-item {
   display: flex;

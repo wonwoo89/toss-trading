@@ -121,4 +121,53 @@ export function sortHoldingsByMarketValue(holdings: HoldingItem[]): HoldingItem[
   });
 }
 
+export type HoldingsSort =
+  | 'marketValue'
+  | 'profitRateDesc'
+  | 'profitRateAsc'
+  | 'profitLoss'
+  | 'name';
+
+export const HOLDINGS_SORT_OPTIONS: { value: HoldingsSort; label: string }[] = [
+  { value: 'marketValue', label: '평가금액 순' },
+  { value: 'profitRateDesc', label: '수익률 높은 순' },
+  { value: 'profitRateAsc', label: '수익률 낮은 순' },
+  { value: 'profitLoss', label: '평가손익 순' },
+  { value: 'name', label: '이름 순' },
+];
+
+/**
+ * 보유 종목 표시 순서. 값이 없는 종목(수익률·손익 미제공)은 어떤 정렬에서도 맨 뒤로 보낸다.
+ * 동률은 평가금액 → 티커 순으로 정해 폴링 때마다 행 순서가 뒤바뀌지 않게 한다.
+ */
+export function sortHoldings(holdings: HoldingItem[], sort: HoldingsSort): HoldingItem[] {
+  const byMarketValue = (a: HoldingItem, b: HoldingItem) => {
+    const diff = (b.marketValue ?? 0) - (a.marketValue ?? 0);
+    return diff !== 0 ? diff : a.symbol.localeCompare(b.symbol);
+  };
+  if (sort === 'marketValue') return sortHoldingsByMarketValue(holdings);
+
+  const compareNullable = (
+    a: number | undefined,
+    b: number | undefined,
+    direction: 'desc' | 'asc'
+  ) => {
+    const aMissing = a === undefined || !Number.isFinite(a);
+    const bMissing = b === undefined || !Number.isFinite(b);
+    if (aMissing || bMissing) return aMissing === bMissing ? 0 : aMissing ? 1 : -1;
+    return direction === 'desc' ? b - a : a - b;
+  };
+
+  return [...holdings].sort((a, b) => {
+    let diff = 0;
+    if (sort === 'profitRateDesc')
+      diff = compareNullable(a.profitLossRate, b.profitLossRate, 'desc');
+    else if (sort === 'profitRateAsc')
+      diff = compareNullable(a.profitLossRate, b.profitLossRate, 'asc');
+    else if (sort === 'profitLoss') diff = compareNullable(a.profitLoss, b.profitLoss, 'desc');
+    else if (sort === 'name') diff = a.symbol.localeCompare(b.symbol);
+    return diff !== 0 ? diff : byMarketValue(a, b);
+  });
+}
+
 // (필요시 formatHoldings 등 범용 포맷은 shared/lib 유지, position 관련은 여기 집중)
