@@ -17,7 +17,8 @@ const CANDLE_POLL_MS = 1000;
 const CANDLE_INITIAL_DELAY_MS = 500;
 
 interface UseChartCandlesOptions {
-  pollIntervalMs?: number;
+  /** 폴링 주기(ms). 함수면 다음 폴링을 예약할 때마다 호출해 그때그때 주기를 정한다(실시간 체결이 오면 늘리는 등). */
+  pollIntervalMs?: number | (() => number);
   initialDelayMs?: number;
 }
 
@@ -27,7 +28,11 @@ export function useChartCandles(
   enabled: boolean,
   options?: UseChartCandlesOptions
 ) {
-  const pollIntervalMs = options?.pollIntervalMs ?? CANDLE_POLL_MS;
+  // 주기를 ref 로 들고 다음 예약 때 읽는다 — 주기가 바뀌어도 폴링 이펙트가 재시작(즉시 재요청)되지 않게.
+  const pollIntervalRef = useRef<number | (() => number)>(
+    options?.pollIntervalMs ?? CANDLE_POLL_MS
+  );
+  pollIntervalRef.current = options?.pollIntervalMs ?? CANDLE_POLL_MS;
   const initialDelayMs = options?.initialDelayMs ?? CANDLE_INITIAL_DELAY_MS;
 
   const [candles, setCandles] = useState<ChartCandle[]>([]);
@@ -141,7 +146,8 @@ export function useChartCandles(
             pendingForceRefreshRef.current = false;
             void run();
           } else {
-            schedule(pollIntervalMs);
+            const configured = pollIntervalRef.current;
+            schedule(typeof configured === 'function' ? configured() : configured);
           }
         }
       }
@@ -185,7 +191,7 @@ export function useChartCandles(
       window.removeEventListener('focus', onResume);
       window.removeEventListener('pageshow', onResume);
     };
-  }, [enabled, initialDelayMs, pollIntervalMs, refreshLatest]);
+  }, [enabled, initialDelayMs, refreshLatest]);
 
   const refreshNow = useCallback(() => {
     if (cancelledRef.current || !enabled) return;
