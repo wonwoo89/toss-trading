@@ -20,6 +20,7 @@ import type {
   TradeHaltRaw,
   TradeRaw,
 } from '../types';
+import type { RawFlows } from '../lib/flows';
 
 const API_BASE = '/api';
 
@@ -137,6 +138,9 @@ export const api = {
   getOrderbook: (symbol: string) =>
     request<ApiEnvelope<OrderbookRaw>>(`/market/orderbook/${symbol}`),
   getTrades: (symbol: string) => request<ApiEnvelope<TradeRaw[]>>(`/market/trades/${symbol}`),
+  // 국내 종목 수급 묶음(투자자별·프로그램·공매도·신용·대차) — 서버가 5개 호출을 묶어 캐시한다.
+  getStockFlows: (symbol: string, count = 40) =>
+    request<ApiEnvelope<RawFlows>>(`/market/stocks/${symbol}/flows?count=${count}`),
   getCandles: (symbol: string, interval: CandleInterval = '1m', count = 120, before?: string) => {
     const params = new URLSearchParams({
       interval,

@@ -2309,6 +2309,10 @@ body.is-row-resizing {
   gap: 0.2rem 0.6rem;
 }
 
+.evidence-panel__header--sub {
+  margin-top: 0.3rem;
+}
+
 .evidence-panel__title {
   font-weight: 700;
   color: var(--text-primary);

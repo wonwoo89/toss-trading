@@ -9,6 +9,12 @@ import {
   computeEvidenceMetrics,
   type EvidenceMetrics,
 } from '../shared/lib/evidence';
+import {
+  FLOW_NOTES,
+  FLOW_WINDOWS,
+  computeFlowMetrics,
+  type FlowMetrics,
+} from '../shared/lib/flows';
 import { formatMoney } from '../shared/lib/formatHoldings';
 import { unwrapResult } from '../shared/lib/parse';
 import { Typography } from '../shared/ui/Typography';
@@ -16,6 +22,8 @@ import { Typography } from '../shared/ui/Typography';
 /** 일봉은 하루 한 번 바뀌는 데이터라 갱신은 느려도 된다(현재가는 실시간 값으로 덧입힌다). */
 const DAILY_CANDLE_POLL_MS = 60_000;
 const DAILY_CANDLE_COUNT = 200;
+/** 수급은 일 단위로 갱신되고 서버도 5분 캐시한다. */
+const FLOWS_POLL_MS = 5 * 60_000;
 /** 이 일수 미만이면 일부 지표를 계산할 수 없어 안내를 붙인다(60일 이평 등). */
 const SHORT_HISTORY_DAYS = 60;
 
@@ -39,6 +47,13 @@ interface EvidenceRow {
   label: string;
   chips: EvidenceChip[];
 }
+
+const INVESTOR_LABEL = { individual: '개인', foreigner: '외국인', institution: '기관' } as const;
+const INVESTOR_ORDER = ['individual', 'foreigner', 'institution'] as const;
+
+const shares = (value: number) => `${Math.round(value).toLocaleString('ko-KR')}주`;
+const signedShares = (value: number) => `${value > 0 ? '+' : ''}${shares(value)}`;
+const shortDate = (date: string) => date.slice(5).replace('-', '/');
 
 const pct = (value: number, digits = 2) => `${(value * 100).toFixed(digits)}%`;
 const signedPct = (value: number, digits = 2) => `${value > 0 ? '+' : ''}${pct(value, digits)}`;
@@ -213,6 +228,227 @@ function buildRows(m: EvidenceMetrics, currency?: string): EvidenceRow[] {
   return rows;
 }
 
+function buildFlowRows(f: FlowMetrics): EvidenceRow[] {
+  const rows: EvidenceRow[] = [];
+
+  if (f.investor) {
+    const inv = f.investor;
+    rows.push({
+      key: 'flow-latest',
+      label: `${shortDate(inv.latestDate)} 순매수${inv.latestComplete ? '' : '(잠정)'}`,
+      chips: INVESTOR_ORDER.flatMap((key) => {
+        const value = inv.latest[key];
+        return value === undefined
+          ? []
+          : [
+              {
+                key: `inv-latest-${key}`,
+                label: INVESTOR_LABEL[key],
+                value: signedShares(value),
+                sign: value,
+                title: FLOW_NOTES.investor,
+              },
+            ];
+      }),
+    });
+    // 기록이 짧아 5일·20일 창이 같은 데이터를 가리키면(신규 상장 등) 한 번만 보여준다.
+    let lastInvestorDays = 0;
+    for (const window of FLOW_WINDOWS) {
+      const cum = inv.cumulative[window];
+      if (!cum || cum.days === lastInvestorDays) continue;
+      lastInvestorDays = cum.days;
+      rows.push({
+        key: `flow-cum-${window}`,
+        label: `${cum.days}일 누적`,
+        chips: INVESTOR_ORDER.map((key) => ({
+          key: `inv-cum-${window}-${key}`,
+          label: INVESTOR_LABEL[key],
+          value: signedShares(cum.net[key]),
+          sign: cum.net[key],
+          title: FLOW_NOTES.investor,
+        })),
+      });
+    }
+    if (inv.foreignerHolding) {
+      const fh = inv.foreignerHolding;
+      rows.push({
+        key: 'flow-foreigner-holding',
+        label: '외국인 보유',
+        chips: [
+          { key: 'fh-rate', label: `보유율(${shortDate(fh.date)})`, value: pct(fh.rate), title: FLOW_NOTES.foreigner },
+          ...(fh.exhaustion !== undefined
+            ? [{ key: 'fh-exh', label: '한도소진율', value: pct(fh.exhaustion), title: FLOW_NOTES.foreigner }]
+            : []),
+        ],
+      });
+    }
+  }
+
+  if (f.program) {
+    const pg = f.program;
+    const chips: EvidenceChip[] = [];
+    if (pg.latestArbitrage !== undefined) {
+      chips.push({
+        key: 'pg-arb',
+        label: `차익 ${shortDate(pg.latestDate)}`,
+        value: signedShares(pg.latestArbitrage),
+        sign: pg.latestArbitrage,
+        title: FLOW_NOTES.program,
+      });
+    }
+    if (pg.latestNonArbitrage !== undefined) {
+      chips.push({
+        key: 'pg-non',
+        label: `비차익 ${shortDate(pg.latestDate)}`,
+        value: signedShares(pg.latestNonArbitrage),
+        sign: pg.latestNonArbitrage,
+        title: FLOW_NOTES.program,
+      });
+    }
+    let lastProgramDays = 0;
+    for (const window of FLOW_WINDOWS) {
+      const cum = pg.cumulative[window];
+      if (cum && cum.days !== lastProgramDays) {
+        lastProgramDays = cum.days;
+        chips.push({
+          key: `pg-cum-${window}`,
+          label: `${cum.days}일 누적`,
+          value: signedShares(cum.net),
+          sign: cum.net,
+          title: FLOW_NOTES.program,
+        });
+      }
+    }
+    if (chips.length > 0) rows.push({ key: 'flow-program', label: '프로그램매매', chips });
+  }
+
+  if (f.shortSelling) {
+    const ss = f.shortSelling;
+    const chips: EvidenceChip[] = [];
+    if (ss.latestRate !== undefined) {
+      chips.push({
+        key: 'ss-latest',
+        label: `비중 ${shortDate(ss.latestDate)}`,
+        value: pct(ss.latestRate),
+        title: FLOW_NOTES.short,
+      });
+    }
+    chips.push({
+      key: 'ss-volume',
+      label: '거래량',
+      value: shares(ss.latestVolume),
+      title: FLOW_NOTES.short,
+    });
+    let lastShortDays = 0;
+    for (const window of FLOW_WINDOWS) {
+      const avg = ss.averageRate[window];
+      if (avg && avg.days !== lastShortDays) {
+        lastShortDays = avg.days;
+        chips.push({
+          key: `ss-avg-${window}`,
+          label: `${avg.days}일 평균`,
+          value: pct(avg.rate),
+          title: FLOW_NOTES.short,
+        });
+      }
+    }
+    rows.push({ key: 'flow-short', label: '공매도', chips });
+  }
+
+  const creditChips: EvidenceChip[] = [];
+  if (f.credit) {
+    const c = f.credit;
+    if (c.marginBalanceRate !== undefined) {
+      creditChips.push({
+        key: 'cr-rate',
+        label: `신용융자 잔고비율(${shortDate(c.latestDate)})`,
+        value: pct(c.marginBalanceRate),
+        title: FLOW_NOTES.credit,
+      });
+    }
+    if (c.marginBalanceChange !== undefined) {
+      creditChips.push({
+        key: 'cr-chg',
+        label: '전일 대비',
+        value: signedShares(c.marginBalanceChange),
+        sign: c.marginBalanceChange,
+        title: FLOW_NOTES.credit,
+      });
+    }
+    if (c.stockLoanBalanceQuantity !== undefined && c.stockLoanBalanceQuantity > 0) {
+      creditChips.push({
+        key: 'cr-loan',
+        label: '신용대주 잔고',
+        value: shares(c.stockLoanBalanceQuantity),
+        title: FLOW_NOTES.credit,
+      });
+    }
+  }
+  if (creditChips.length > 0) rows.push({ key: 'flow-credit', label: '신용거래', chips: creditChips });
+
+  if (f.lending) {
+    const l = f.lending;
+    const chips: EvidenceChip[] = [
+      {
+        key: 'ld-bal',
+        label: `대차 잔고(${shortDate(l.latestDate)})`,
+        value: shares(l.balanceQuantity),
+        title: FLOW_NOTES.lending,
+      },
+      {
+        key: 'ld-net',
+        label: '당일 순증',
+        value: signedShares(l.latestNet),
+        sign: l.latestNet,
+        title: FLOW_NOTES.lending,
+      },
+    ];
+    if (l.balanceChange5 !== undefined) {
+      chips.push({
+        key: 'ld-chg5',
+        label: '5일 전 대비',
+        value: signedShares(l.balanceChange5),
+        sign: l.balanceChange5,
+        title: FLOW_NOTES.lending,
+      });
+    }
+    rows.push({ key: 'flow-lending', label: '대차거래', chips });
+  }
+
+  return rows;
+}
+
+function ChipRows({ rows }: { rows: EvidenceRow[] }) {
+  return (
+    <>
+      {rows.map((row) => (
+        <div className="market-context__row" key={row.key}>
+          <Typography size={12} className="market-context__row-label">{row.label}</Typography>
+          <div className="market-context__metrics">
+            {row.chips.map((chip) => (
+              <span className="market-context__metric" key={chip.key} title={chip.title}>
+                <Typography size={12} className="market-context__metric-label">{chip.label}</Typography>
+                <Typography
+                  size={12}
+                  className={`market-context__metric-value${
+                    chip.sign === undefined || chip.sign === 0
+                      ? ''
+                      : chip.sign > 0
+                        ? ' kr-profit'
+                        : ' kr-loss'
+                  }`}
+                >
+                  {chip.value}
+                </Typography>
+              </span>
+            ))}
+          </div>
+        </div>
+      ))}
+    </>
+  );
+}
+
 /**
  * 판단 근거 패널 — 토스 일봉 데이터에서 계산한 객관 지표를 보여준다.
  * 매수·매도 신호나 평가는 표시하지 않는다(값과 정의만). 색은 부호(상승 빨강/하락 파랑) 표기뿐.
@@ -230,6 +466,23 @@ export function EvidencePanel({ symbol, currentPrice, currency }: EvidencePanelP
     enabled: Boolean(symbol),
     resetKey: `evidence:${symbol ?? ''}`,
   });
+
+  // 국내 종목 전용 수급(투자자별·프로그램·공매도·신용·대차). 미국 종목은 호출하지 않는다.
+  const isKr = currency === 'KRW';
+  const flowsFetcher = useCallback(async () => {
+    if (!symbol) return null;
+    return unwrapResult(await api.getStockFlows(symbol));
+  }, [symbol]);
+  const { data: rawFlows, error: flowsError } = usePolling({
+    fetcher: flowsFetcher,
+    intervalMs: FLOWS_POLL_MS,
+    enabled: Boolean(symbol) && isKr,
+    resetKey: `flows:${symbol ?? ''}`,
+  });
+  const flowRows = useMemo(
+    () => (isKr && rawFlows ? buildFlowRows(computeFlowMetrics(rawFlows)) : []),
+    [isKr, rawFlows]
+  );
 
   const metrics = useMemo(
     () => (dailyCandles ? computeEvidenceMetrics(dailyCandles, currentPrice) : undefined),
@@ -260,30 +513,28 @@ export function EvidencePanel({ symbol, currentPrice, currency }: EvidencePanelP
         </Typography>
       )}
 
-      {rows.map((row) => (
-        <div className="market-context__row" key={row.key}>
-          <Typography size={12} className="market-context__row-label">{row.label}</Typography>
-          <div className="market-context__metrics">
-            {row.chips.map((chip) => (
-              <span className="market-context__metric" key={chip.key} title={chip.title}>
-                <Typography size={12} className="market-context__metric-label">{chip.label}</Typography>
-                <Typography
-                  size={12}
-                  className={`market-context__metric-value${
-                    chip.sign === undefined || chip.sign === 0
-                      ? ''
-                      : chip.sign > 0
-                        ? ' kr-profit'
-                        : ' kr-loss'
-                  }`}
-                >
-                  {chip.value}
-                </Typography>
-              </span>
-            ))}
+      <ChipRows rows={rows} />
+
+      {isKr && (
+        <>
+          <div className="evidence-panel__header evidence-panel__header--sub">
+            <Typography size={12} className="evidence-panel__title">수급</Typography>
+            <Typography size={12} className="evidence-panel__note">
+              단위 주 · KRX·NXT 통합(프로그램매매는 KRX만) · 당일은 잠정치일 수 있음
+            </Typography>
           </div>
-        </div>
-      ))}
+          {flowRows.length === 0 && (
+            <Typography size={12} className="hint">
+              {flowsError
+                ? '수급 데이터를 불러오지 못했습니다.'
+                : rawFlows
+                  ? '수급 데이터가 아직 없습니다.'
+                  : '수급 데이터 불러오는 중…'}
+            </Typography>
+          )}
+          <ChipRows rows={flowRows} />
+        </>
+      )}
     </div>
   );
 }
