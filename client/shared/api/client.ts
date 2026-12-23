@@ -157,6 +157,9 @@ export const api = {
     const params = date ? `?date=${encodeURIComponent(date)}` : '';
     return request<ApiEnvelope<UsMarketCalendarRaw>>(`/market/market-calendar/us${params}`);
   },
+  // 국내 장 캘린더 — 서버가 미국 캘린더와 같은 모양(UsMarketCalendarRaw)으로 정규화해 내려준다.
+  getKrMarketCalendar: () =>
+    request<ApiEnvelope<UsMarketCalendarRaw>>('/market/market-calendar/kr'),
   getPortfolioSnapshot: (accountSeq?: string) =>
     request<
       ApiEnvelope<{

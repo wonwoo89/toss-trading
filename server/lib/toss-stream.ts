@@ -1,5 +1,5 @@
 /**
- * 토스 Open API WebSocket 중계 — 주문 이벤트(personal:order) + 실시간 체결(trade:us) + 호가(orderbook:us).
+ * 토스 Open API WebSocket 중계 — 주문 이벤트(personal:order) + 실시간 체결(trade:us·kr) + 호가(orderbook:us·kr).
  *
  * 브라우저는 handshake 에 Authorization 헤더를 실을 수 없고 허용 IP 도 서버 기준이라, BFF 가 토스와
  * 연결을 **하나만** 맺고 구독 항목(계좌·종목)을 SSE 클라이언트에 나눠준다.
@@ -29,8 +29,29 @@ export type StreamEvent =
 type Listener = (event: StreamEvent) => void;
 
 const ORDER_PREFIX = 'personal:order:';
-const TRADE_PREFIX = 'trade:us:';
-const ORDERBOOK_PREFIX = 'orderbook:us:';
+const TRADE_PREFIX = 'trade:';
+const ORDERBOOK_PREFIX = 'orderbook:';
+
+export type StreamMarket = 'us' | 'kr';
+
+/**
+ * 종목코드로 시장 추정 — 국내(KRX)는 숫자로 시작하는 6자리 코드(숫자 또는 영문·숫자 조합, 예: 005930·0080G0),
+ * 미국은 영문 티커. 틀리면 토스가 `symbol-market-mismatch` 로 해당 항목만 거부한다.
+ */
+export function marketOfSymbol(symbol: string): StreamMarket {
+  return /^\d[A-Z0-9]{5}$/.test(symbol.toUpperCase()) ? 'kr' : 'us';
+}
+
+/** `trade:kr:005930` / `orderbook:us:AAPL` → { market, symbol }. 해당 없으면 null. */
+function parseMarketTopic(topic: string, prefix: string): { market: StreamMarket; symbol: string } | null {
+  if (!topic.startsWith(prefix)) return null;
+  const rest = topic.slice(prefix.length);
+  const sep = rest.indexOf(':');
+  if (sep < 0) return null;
+  const market = rest.slice(0, sep);
+  if (market !== 'us' && market !== 'kr') return null;
+  return { market, symbol: rest.slice(sep + 1) };
+}
 // 연결당 구독 한도(codes 합산). 초과분(가장 나중에 추가된 종목)은 구독하지 않는다.
 const MAX_SUBSCRIPTIONS = 100;
 
@@ -49,11 +70,12 @@ class TossStream {
     return this.subscribe(`${ORDER_PREFIX}${accountSeq}`, listener);
   }
 
-  /** 미국 종목 시세 구독 — 실시간 체결 + 호가를 한 리스너로 받는다. */
+  /** 종목 시세 구독(미국·국내) — 실시간 체결 + 호가를 한 리스너로 받는다. */
   subscribeMarket(symbol: string, listener: Listener): () => void {
     const upper = symbol.toUpperCase();
-    const offTrade = this.subscribe(`${TRADE_PREFIX}${upper}`, listener);
-    const offBook = this.subscribe(`${ORDERBOOK_PREFIX}${upper}`, listener);
+    const market = marketOfSymbol(upper);
+    const offTrade = this.subscribe(`${TRADE_PREFIX}${market}:${upper}`, listener);
+    const offBook = this.subscribe(`${ORDERBOOK_PREFIX}${market}:${upper}`, listener);
     return () => {
       offTrade();
       offBook();
@@ -157,25 +179,29 @@ class TossStream {
     const accounts = topics
       .filter((t) => t.startsWith(ORDER_PREFIX))
       .map((t) => t.slice(ORDER_PREFIX.length));
-    const symbols = topics
-      .filter((t) => t.startsWith(TRADE_PREFIX))
-      .map((t) => t.slice(TRADE_PREFIX.length));
-    const bookSymbols = topics
-      .filter((t) => t.startsWith(ORDERBOOK_PREFIX))
-      .map((t) => t.slice(ORDERBOOK_PREFIX.length));
+    const trades = topics.flatMap((t) => parseMarketTopic(t, TRADE_PREFIX) ?? []);
+    const books = topics.flatMap((t) => parseMarketTopic(t, ORDERBOOK_PREFIX) ?? []);
     // 체결·호가는 종목당 각각 1건씩 센다. 한도(codes 합산)를 넘으면 종목 단위로 나중 것부터 뺀다.
     const room = Math.max(0, Math.floor((MAX_SUBSCRIPTIONS - accounts.length) / 2));
-    if (symbols.length > room) {
+    if (trades.length > room) {
       console.warn(
-        `[toss-stream] market subscriptions capped at ${room} symbols (requested ${symbols.length})`
+        `[toss-stream] market subscriptions capped at ${room} symbols (requested ${trades.length})`
       );
     }
     // 배열이 곧 현재 구독 전체(full-replace). 빈 배열이면 전체 해제.
     const declaration: { type: string; codes: string[] }[] = [];
     if (accounts.length > 0) declaration.push({ type: 'personal:order', codes: accounts });
-    if (symbols.length > 0) declaration.push({ type: 'trade:us', codes: symbols.slice(0, room) });
-    if (bookSymbols.length > 0) {
-      declaration.push({ type: 'orderbook:us', codes: bookSymbols.slice(0, room) });
+    for (const [prefix, items] of [
+      ['trade', trades],
+      ['orderbook', books],
+    ] as const) {
+      for (const market of ['us', 'kr'] as const) {
+        const codes = items
+          .slice(0, room)
+          .filter((item) => item.market === market)
+          .map((item) => item.symbol);
+        if (codes.length > 0) declaration.push({ type: `${prefix}:${market}`, codes });
+      }
     }
     ws.send(JSON.stringify(declaration));
   }

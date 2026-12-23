@@ -50,8 +50,9 @@ import {
   refreshOpenOrdersAfterCreate,
 } from '../../shared/lib/refreshOpenOrders';
 import {
+  calendarMarketOf,
+  isMarketWeekend,
   isUsMarketHoliday,
-  isUsWeekend,
   shouldEnableRecurringMarketPolling,
 } from '../../shared/lib/usMarketCalendar';
 import { resolveUsCommissionRatePercent } from '../../shared/lib/commissionBreakEven';
@@ -120,9 +121,13 @@ export function useSymbolTrading(
   const { isReady: contextIsReady, buyingPower: contextBuyingPower } = useAppContext();
 
   // 주말/휴장 가드와 initial phase 를 훅 내부에서 완전 관리
+  // 종목 시장(미국/국내)에 맞는 장 캘린더 — 국내는 서버가 미국과 같은 모양(pre/regular/after)으로 맞춰 내려준다.
+  const calendarMarket = calendarMarketOf(symbol);
   const calendarFetcher = useCallback(async () => {
-    return unwrapResult(await api.getUsMarketCalendar());
-  }, []);
+    return unwrapResult(
+      calendarMarket === 'kr' ? await api.getKrMarketCalendar() : await api.getUsMarketCalendar()
+    );
+  }, [calendarMarket]);
 
   const {
     data: usMarketCalendar,
@@ -132,7 +137,7 @@ export function useSymbolTrading(
     fetcher: calendarFetcher,
     intervalMs: MARKET_CALENDAR_POLL_MS,
     enabled: contextIsReady,
-    resetKey: 'us-market-calendar',
+    resetKey: `${calendarMarket}-market-calendar`,
   });
 
   const [initialLoadPhase, setInitialLoadPhase] = useState(true);
@@ -162,9 +167,9 @@ export function useSymbolTrading(
   }, [symbol]);
 
   const isClosed = useMemo(() => {
-    if (isUsWeekend()) return true;
+    if (isMarketWeekend(calendarMarket)) return true;
     return isUsMarketHoliday(usMarketCalendar?.today);
-  }, [usMarketCalendar?.today]);
+  }, [usMarketCalendar?.today, calendarMarket]);
 
   const effectiveLiveMarketEnabled = useMemo(() => {
     if (!contextIsReady || !symbol) return false;
@@ -175,7 +180,7 @@ export function useSymbolTrading(
       return !closedMarketDone;
     }
     if (initialLoadPhase) return true;
-    return shouldEnableRecurringMarketPolling(usMarketCalendar?.today);
+    return shouldEnableRecurringMarketPolling(usMarketCalendar?.today, calendarMarket);
   }, [
     contextIsReady,
     symbol,
@@ -184,6 +189,7 @@ export function useSymbolTrading(
     closedMarketDone,
     initialLoadPhase,
     usMarketCalendar?.today,
+    calendarMarket,
   ]);
 
   const effectiveCandlesEnabled = useMemo(() => {
@@ -195,7 +201,7 @@ export function useSymbolTrading(
       return !closedCandlesDone;
     }
     if (initialLoadPhase) return true;
-    return shouldEnableRecurringMarketPolling(usMarketCalendar?.today);
+    return shouldEnableRecurringMarketPolling(usMarketCalendar?.today, calendarMarket);
   }, [
     contextIsReady,
     symbol,
@@ -204,6 +210,7 @@ export function useSymbolTrading(
     closedCandlesDone,
     initialLoadPhase,
     usMarketCalendar?.today,
+    calendarMarket,
   ]);
 
   const effectiveAccountPollingEnabled = useMemo(() => {
@@ -213,7 +220,10 @@ export function useSymbolTrading(
       return !closedAccountDone;
     }
     if (initialLoadPhase) return true;
-    return !usMarketCalendar?.today || shouldEnableRecurringMarketPolling(usMarketCalendar.today);
+    return (
+      !usMarketCalendar?.today ||
+      shouldEnableRecurringMarketPolling(usMarketCalendar.today, calendarMarket)
+    );
   }, [
     contextIsReady,
     accountSeq,
@@ -221,6 +231,7 @@ export function useSymbolTrading(
     closedAccountDone,
     initialLoadPhase,
     usMarketCalendar?.today,
+    calendarMarket,
   ]);
 
   // UI preference 상태 (candle interval, take profit rate) 를 먼저 선언 (후속 useChartCandles / pollers 의존)
