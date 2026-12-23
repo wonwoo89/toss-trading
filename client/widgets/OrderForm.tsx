@@ -8,7 +8,7 @@ import { useToast } from '../app/providers/ToastContext';
 import { buildBuyBreakEvenHint } from '../shared/lib/commissionBreakEven';
 import {
   formatPrice,
-  formatUsd,
+  formatMoney,
   getKrProfitLossClass,
   usdMaxFractionDigits,
 } from '../shared/lib/formatHoldings';
@@ -204,9 +204,10 @@ export function OrderForm({
   const [orderAmount, setOrderAmount] = useState('');
   // 주문 방식(가격/수익률/금액)은 영속 — 종목 전환(key 리마운트)·새로고침에도 마지막 선택 유지.
   const [storedEntryMode, setOrderEntryMode] = useState<OrderEntryMode>(getStoredOrderEntryMode);
-  // 금액 주문은 미국 시장가 전용, 수익률 매도 계산은 USD(센트·미국 수수료) 전제 — 국내 종목에서는
-  // 저장값이 '금액'/'수익률'이어도 '가격'으로 취급한다(저장값은 유지해 미국 종목에서 그대로 복원).
-  const orderEntryMode: OrderEntryMode = isKrw ? 'price' : storedEntryMode;
+  // 금액 주문은 미국 시장가 전용 — 국내 종목에서는 저장값이 '금액'이어도 '가격'으로 취급한다
+  // (저장값은 유지해 미국 종목에서 그대로 복원).
+  const orderEntryMode: OrderEntryMode =
+    isKrw && storedEntryMode === 'amount' ? 'price' : storedEntryMode;
   const useAmountOrder = orderEntryMode === 'amount';
   const useProfitOrder = orderEntryMode === 'profit';
   // 목표 수익률(평단 대비 %) — 수익률 매도 지정가 자동 계산에 사용.
@@ -278,8 +279,8 @@ export function OrderForm({
     if (effectiveBuyPrice === undefined || effectiveBuyPrice <= 0) {
       return undefined;
     }
-    return buildBuyBreakEvenHint(effectiveBuyPrice, commissionRatePercent);
-  }, [commissionRatePercent, effectiveBuyPrice]);
+    return buildBuyBreakEvenHint(effectiveBuyPrice, commissionRatePercent, currency);
+  }, [commissionRatePercent, effectiveBuyPrice, currency]);
 
   // 직접 입력값(수량·가격)으로 실행. 자동매매 실행 중에도 수동 주문은 허용된다(안내만).
   const executeManual = (intendedSide: 'BUY' | 'SELL') => {
@@ -403,9 +404,11 @@ export function OrderForm({
       qty,
       profitRateNumber,
       getTakeProfitCostContext(holding),
-      commissionRatePercent
+      commissionRatePercent,
+      currency
     );
   }, [
+    currency,
     useProfitOrder,
     holdingAveragePrice,
     profitRateNumber,
@@ -790,7 +793,7 @@ export function OrderForm({
           value: 'profit',
           label: '수익률',
           // 평단이 없으면(미보유) 수익률 매도 불가
-          disabled: isKrw || !(holdingAveragePrice !== undefined && holdingAveragePrice > 0),
+          disabled: !(holdingAveragePrice !== undefined && holdingAveragePrice > 0),
         },
         { value: 'amount', label: '금액', disabled: isKrw },
       ]}
@@ -1115,7 +1118,7 @@ export function OrderForm({
                 예상 매수{' '}
                 <Typography as="strong" size={14}>
                   {buyDisplayQuantity !== undefined
-                    ? `${formatOrderQuantity(buyDisplayQuantity)}주${buyEstimatedAmount !== undefined ? ` · ${formatUsd(buyEstimatedAmount)}` : ''}`
+                    ? `${formatOrderQuantity(buyDisplayQuantity)}주${buyEstimatedAmount !== undefined ? ` · ${formatMoney(buyEstimatedAmount, currency)}` : ''}`
                     : '—'}
                 </Typography>
                 {projectedBuyAverage !== undefined && (
@@ -1132,7 +1135,7 @@ export function OrderForm({
                 예상 매도{' '}
                 <Typography as="strong" size={14}>
                   {sellDisplayQuantity !== undefined
-                    ? `${formatOrderQuantity(sellDisplayQuantity)}주${sellEstimatedAmount !== undefined ? ` · ${formatUsd(sellEstimatedAmount)}` : ''}`
+                    ? `${formatOrderQuantity(sellDisplayQuantity)}주${sellEstimatedAmount !== undefined ? ` · ${formatMoney(sellEstimatedAmount, currency)}` : ''}`
                     : '—'}
                 </Typography>
                 {sellProfitEstimate && (
@@ -1142,7 +1145,7 @@ export function OrderForm({
                     title="매도가(지정가/현재가) 기준, 수수료·세금 반영 예상 실수익"
                   >
                     {sellProfitEstimate.profit >= 0 ? '+' : '−'}
-                    {formatUsd(Math.abs(sellProfitEstimate.profit))} (
+                    {formatMoney(Math.abs(sellProfitEstimate.profit), currency)} (
                     {sellProfitEstimate.ratePercent >= 0 ? '+' : '−'}
                     {Math.abs(sellProfitEstimate.ratePercent).toFixed(2)}%)
                   </Typography>
@@ -1156,7 +1159,7 @@ export function OrderForm({
               예상 매도{' '}
               <Typography as="strong" size={14}>
                 {sellDisplayQuantity !== undefined
-                  ? `${formatOrderQuantity(sellDisplayQuantity)}주${sellEstimatedAmount !== undefined ? ` · ${formatUsd(sellEstimatedAmount)}` : ''}`
+                  ? `${formatOrderQuantity(sellDisplayQuantity)}주${sellEstimatedAmount !== undefined ? ` · ${formatMoney(sellEstimatedAmount, currency)}` : ''}`
                   : '—'}
               </Typography>
               {sellProfitEstimate && (
@@ -1166,7 +1169,7 @@ export function OrderForm({
                   title="목표 지정가 기준, 수수료·세금 반영 예상 실수익"
                 >
                   {sellProfitEstimate.profit >= 0 ? '+' : '−'}
-                  {formatUsd(Math.abs(sellProfitEstimate.profit))} (
+                  {formatMoney(Math.abs(sellProfitEstimate.profit), currency)} (
                   {sellProfitEstimate.ratePercent >= 0 ? '+' : '−'}
                   {Math.abs(sellProfitEstimate.ratePercent).toFixed(2)}%)
                 </Typography>

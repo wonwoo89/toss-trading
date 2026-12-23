@@ -29,6 +29,12 @@ export function floorToKrTick(value: number | undefined) {
   return Math.floor(value / tick) * tick;
 }
 
+/** 원화 가격을 해당 가격대의 호가단위로 올림한다(목표가가 목표 수익에 미달하지 않도록). */
+export function ceilToKrTick(value: number) {
+  const tick = krTickSize(value);
+  return Math.ceil(value / tick - 1e-9) * tick;
+}
+
 /** 통화에 맞는 호가단위(KRW=국내 표, 그 외=미국). */
 export function tickSizeForCurrency(price: number, currency?: string) {
   return currency === 'KRW' ? krTickSize(price) : usTickSize(price);

@@ -5,7 +5,8 @@ import {
 } from '../shared/lib/marketAnalytics';
 import {
   buildBreakEvenMetric,
-  resolveUsCommissionRatePercent,
+  commissionMarketOf,
+  resolveCommissionRatePercent,
 } from '../shared/lib/commissionBreakEven';
 import { buildHoldingPositionSnapshot } from '../shared/lib/holdingTarget';
 import { type MicrostructureBias } from '../shared/lib/marketMicrostructure';
@@ -130,8 +131,8 @@ export function ChartMarketContextPanel({
   );
 
   const commissionRatePercent = useMemo(
-    () => resolveUsCommissionRatePercent(commissions),
-    [commissions]
+    () => resolveCommissionRatePercent(commissions, commissionMarketOf(currency)),
+    [commissions, currency]
   );
 
   const position = useMemo(
@@ -152,9 +153,15 @@ export function ChartMarketContextPanel({
   );
 
   const dayChangeMetric = useMemo(
-    () => buildDayChangeMetric(previousClose, currentPrice),
-    [previousClose, currentPrice]
+    () => buildDayChangeMetric(previousClose, currentPrice, currency),
+    [previousClose, currentPrice, currency]
   );
+
+  // 국내 매도 제세금율 — 보유 비용 스냅샷(예상 세금 ÷ 평가금액)에서 역산. 미국은 해당 없음.
+  const sellTaxRatePercent =
+    currency === 'KRW' && holding?.costTax && holding.marketValue && holding.marketValue > 0
+      ? (holding.costTax / holding.marketValue) * 100
+      : undefined;
 
   const breakEvenMetric = useMemo(
     () =>
@@ -162,8 +169,10 @@ export function ChartMarketContextPanel({
         holdingAveragePrice: holding?.averagePrice,
         currentPrice,
         commissionRatePercent,
+        currency,
+        sellTaxRatePercent,
       }),
-    [commissionRatePercent, currentPrice, holding?.averagePrice]
+    [commissionRatePercent, currentPrice, holding?.averagePrice, currency, sellTaxRatePercent]
   );
 
   const warningSummary = formatWarningSummary(warnings);

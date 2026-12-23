@@ -1,4 +1,5 @@
 import type { HoldingItem } from '../types';
+import { ceilToKrTick, floorToKrTick } from './priceTick';
 
 /** 계좌 수수료율을 모를 때의 보수적 기본값(0.1%). 실제 요율은 commissionRatePercent 로 주입. */
 const US_COMMISSION_RATE = 0.001;
@@ -31,6 +32,16 @@ function roundUsdPrice(price: number) {
 function ceilUsdPrice(price: number) {
   // 하한가는 올림 — 내림하면 목표 실수익에서 1센트만큼 미달할 수 있다. (fp 오차 보정 포함)
   return Math.ceil(price * 100 - 1e-9) / 100;
+}
+
+/** 통화별 내림 — USD 는 센트, KRW 는 국내 호가단위. */
+function roundPrice(price: number, currency?: string) {
+  return currency === 'KRW' ? (floorToKrTick(price) ?? price) : roundUsdPrice(price);
+}
+
+/** 통화별 올림 — 하한가는 올림해야 목표 실수익에서 미달하지 않는다. */
+function ceilPrice(price: number, currency?: string) {
+  return currency === 'KRW' ? ceilToKrTick(price) : ceilUsdPrice(price);
 }
 
 function scaleCostContext(
@@ -117,7 +128,8 @@ export function calculateTakeProfitSellPrice(
   sellQuantity: number,
   targetAfterCostRatePercent: number,
   costContext?: TakeProfitCostContext,
-  commissionRatePercent?: number
+  commissionRatePercent?: number,
+  currency?: string
 ) {
   const targetRate = targetAfterCostRatePercent / 100;
   const commissionRate = toCommissionRate(commissionRatePercent);
@@ -129,8 +141,9 @@ export function calculateTakeProfitSellPrice(
   // 비용 스냅샷이 비어 있거나(수수료를 0으로 오해석) 매도측 비용을 빠뜨려도
   // 목표 수익이 수수료에 잠식되지 않도록 모든 경로에 하한으로 적용한다.
   // net = P(1-r) - avg(1+r) ≥ avg·target → P ≥ avg(1+target+r)/(1-r)
-  const commissionFloor = ceilUsdPrice(
-    (averagePrice * (1 + targetRate + commissionRate)) / (1 - commissionRate)
+  const commissionFloor = ceilPrice(
+    (averagePrice * (1 + targetRate + commissionRate)) / (1 - commissionRate),
+    currency
   );
 
   const grossRef = scaledCost?.grossProfitLoss;
@@ -154,7 +167,7 @@ export function calculateTakeProfitSellPrice(
     // 비용이 평가금액의 절반을 넘는 비정상 스냅샷은 신뢰하지 않고 다음 경로로.
     if (denominator > sellQuantity * 0.5) {
       const price = (purchaseAmount * (1 + targetRate)) / denominator;
-      return Math.max(ceilUsdPrice(price), commissionFloor);
+      return Math.max(ceilPrice(price, currency), commissionFloor);
     }
   }
 
@@ -166,7 +179,10 @@ export function calculateTakeProfitSellPrice(
   ) {
     const costRatio = Math.min(costDragRef / grossRef, MAX_COST_RATIO);
     const grossProfitNeeded = targetAfterCostProfit / (1 - costRatio);
-    return Math.max(roundUsdPrice(averagePrice + grossProfitNeeded / sellQuantity), commissionFloor);
+    return Math.max(
+      roundPrice(averagePrice + grossProfitNeeded / sellQuantity, currency),
+      commissionFloor
+    );
   }
 
   const commission = scaledCost?.costCommission ?? 0;
@@ -177,8 +193,9 @@ export function calculateTakeProfitSellPrice(
 
   if (inferredTaxRate !== undefined) {
     return Math.max(
-      roundUsdPrice(
-        calculateWithCommissionAndTax(averagePrice, targetRate, commissionRate, inferredTaxRate)
+      roundPrice(
+        calculateWithCommissionAndTax(averagePrice, targetRate, commissionRate, inferredTaxRate),
+        currency
       ),
       commissionFloor
     );

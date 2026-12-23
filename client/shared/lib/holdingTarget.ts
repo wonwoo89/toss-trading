@@ -1,4 +1,4 @@
-import { formatSignedPercent, formatUsd } from './formatHoldings';
+import { formatMoney, formatSignedPercent } from './formatHoldings';
 import { calculateTakeProfitSellPrice, getTakeProfitCostContext } from './takeProfitSell';
 import type { HoldingItem } from '../types';
 
@@ -42,7 +42,8 @@ export function buildHoldingPositionSnapshot(params: {
       holding.quantity,
       targetProfitRatePercent,
       getTakeProfitCostContext(holding),
-      commissionRatePercent
+      commissionRatePercent,
+      holding.currency
     );
   }
 
@@ -56,7 +57,7 @@ export function buildHoldingPositionSnapshot(params: {
     if (distanceToTargetPercent <= 0) {
       distanceToTargetLabel = `목표 도달 (실수익 ${targetProfitRatePercent}%)`;
     } else {
-      distanceToTargetLabel = `목표까지 +${distanceToTargetPercent.toFixed(2)}% (${formatUsd(targetPrice)})`;
+      distanceToTargetLabel = `목표까지 +${distanceToTargetPercent.toFixed(2)}% (${formatMoney(targetPrice, holding.currency)})`;
     }
   }
 
