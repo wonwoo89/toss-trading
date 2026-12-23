@@ -2289,6 +2289,36 @@ body.is-row-resizing {
   color: var(--color-down);
 }
 
+/* 판단 근거 패널 — 부호 색은 신호가 아니라 표기 관례(상승 빨강/하락 파랑) */
+.market-context__metric-value.kr-profit {
+  color: var(--color-up);
+}
+
+.market-context__metric-value.kr-loss {
+  color: var(--color-down);
+}
+
+.evidence-panel {
+  border-top: 1px solid var(--border-subtle);
+}
+
+.evidence-panel__header {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.6rem;
+}
+
+.evidence-panel__title {
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.evidence-panel__note,
+.evidence-panel__short {
+  color: var(--text-secondary);
+}
+
 .market-context__warning {
   font-size: 0.72rem;
   font-weight: 600;
