@@ -1,4 +1,4 @@
-import { formatUsd } from '../shared/lib/formatHoldings';
+import { formatKrw, formatUsd } from '../shared/lib/formatHoldings';
 import { useAccountSummary } from '../shared/hooks/useAccountSummary';
 import { Typography } from '../shared/ui/Typography';
 
@@ -7,7 +7,7 @@ import { Typography } from '../shared/ui/Typography';
  * (헤더의 HeaderAccountMenu 를 대체하는 v2 전용 표시)
  */
 export function AccountSummaryCard() {
-  const { isReady, totalAccountValue } = useAccountSummary();
+  const { isReady, totalAccountValue, totalKrwAccountValue } = useAccountSummary();
 
   if (!isReady) return null;
 
@@ -17,6 +17,9 @@ export function AccountSummaryCard() {
         <Typography size={14} className="account-summary-card__label">총 계좌</Typography>
         <span className="account-summary-card__amount">
           <Typography size={16} as="strong">{formatUsd(totalAccountValue)}</Typography>
+          {totalKrwAccountValue !== undefined && (
+            <Typography size={16} as="strong">{formatKrw(totalKrwAccountValue)}</Typography>
+          )}
         </span>
       </div>
     </section>

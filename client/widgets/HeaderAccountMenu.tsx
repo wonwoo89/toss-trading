@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { formatUsd } from '../shared/lib/formatHoldings';
+import { formatKrw, formatUsd } from '../shared/lib/formatHoldings';
 import { useAccountSummary } from '../shared/hooks/useAccountSummary';
 import { Typography } from '../shared/ui/Typography';
 
@@ -9,7 +9,7 @@ import { Typography } from '../shared/ui/Typography';
  * (데스크톱은 CSS 로 숨기고 header-right 의 HeaderAccountBalance 인라인 표시를 쓴다.)
  */
 export function HeaderAccountMenu() {
-  const { isReady, totalAccountValue } = useAccountSummary();
+  const { isReady, totalAccountValue, totalKrwAccountValue } = useAccountSummary();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -69,6 +69,11 @@ export function HeaderAccountMenu() {
               <Typography as="strong" size={16} className="header-account-menu__usd">
                 {formatUsd(totalAccountValue)}
               </Typography>
+              {totalKrwAccountValue !== undefined && (
+                <Typography as="strong" size={16} className="header-account-menu__usd">
+                  {formatKrw(totalKrwAccountValue)}
+                </Typography>
+              )}
             </span>
           </div>
         </div>

@@ -19,6 +19,12 @@ interface AppContextValue {
   setBuyingPower: (value?: number) => void;
   totalMarketValue?: number;
   setTotalMarketValue: (value?: number) => void;
+  /** 원화(KRW) 매수가능금액 — USD 와 합산하지 않고 별도로 보관. */
+  krwBuyingPower?: number;
+  setKrwBuyingPower: (value?: number) => void;
+  /** 국내(KRW) 보유 평가금액 합계(숨김 포함). */
+  totalKrwMarketValue?: number;
+  setTotalKrwMarketValue: (value?: number) => void;
   isReady: boolean;
   bootstrapError: string | null;
 }
@@ -32,6 +38,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [selectedAccountSeq, setSelectedAccountSeq] = useState<string>();
   const [buyingPower, setBuyingPower] = useState<number>();
   const [totalMarketValue, setTotalMarketValue] = useState<number>();
+  const [krwBuyingPower, setKrwBuyingPower] = useState<number>();
+  const [totalKrwMarketValue, setTotalKrwMarketValue] = useState<number>();
   const [isReady, setIsReady] = useState(false);
   const [bootstrapError, setBootstrapError] = useState<string | null>(null);
 
@@ -68,6 +76,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       .getBuyingPower(selectedAccountSeq)
       .then((res) => setBuyingPower(toNumber(unwrapResult(res).cashBuyingPower)))
       .catch(() => {});
+    void api
+      .getBuyingPower(selectedAccountSeq, 'KRW')
+      .then((res) => setKrwBuyingPower(toNumber(unwrapResult(res).cashBuyingPower)))
+      .catch(() => {});
   }, [isReady, selectedAccountSeq]);
 
   const value = useMemo(
@@ -79,6 +91,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setBuyingPower,
       totalMarketValue,
       setTotalMarketValue,
+      krwBuyingPower,
+      setKrwBuyingPower,
+      totalKrwMarketValue,
+      setTotalKrwMarketValue,
       isReady,
       bootstrapError,
     }),
@@ -89,6 +105,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       isReady,
       selectedAccountSeq,
       totalMarketValue,
+      krwBuyingPower,
+      totalKrwMarketValue,
     ]
   );
 
