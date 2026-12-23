@@ -257,7 +257,12 @@ export function MarketPanel({
             warnings={warnings}
             halt={tradeHalt}
           />
-          <EvidencePanel symbol={symbol} currentPrice={currentPrice} currency={currency} />
+          <EvidencePanel
+            symbol={symbol}
+            stockName={stockName}
+            currentPrice={currentPrice}
+            currency={currency}
+          />
         </div>
       </div>
         </div>
