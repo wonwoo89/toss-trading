@@ -80,10 +80,10 @@ export function formatSignedPercent(rate?: number, amount?: number) {
   return `${sign}${percent.toFixed(2)}%`;
 }
 
-export function formatProfitLoss(amount?: number, rate?: number) {
+export function formatProfitLoss(amount?: number, rate?: number, currency?: string) {
   if (amount === undefined && rate === undefined) return '—';
 
-  const amountText = formatSignedUsd(amount);
+  const amountText = formatSignedMoney(amount, currency);
   const rateText = formatSignedPercent(rate, amount);
 
   return rateText ? `${amountText} (${rateText})` : amountText;

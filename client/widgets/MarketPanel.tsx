@@ -241,6 +241,7 @@ export function MarketPanel({
       <div className="market-indicators">
         <div className="market-details-content is-expanded">
           <ChartMarketContextPanel
+            currency={currency}
             marketCalendar={usMarketCalendar}
             calendarError={usMarketCalendarError}
             calendarLoading={usMarketCalendarLoading}

@@ -28,6 +28,7 @@ function mapHoldingItemRaw(item: HoldingsItemRaw): HoldingItem {
   return {
     symbol: item.symbol,
     name: item.name,
+    currency: item.currency,
     quantity,
     averagePrice,
     currentPrice,
@@ -61,11 +62,8 @@ export function findHoldingBySymbol(
 }
 
 export function mapHoldings(holdings: HoldingsRaw): HoldingItem[] {
-  return sortHoldingsByMarketValue(
-    holdings.items
-      .filter((item) => item.marketCountry === 'US' || item.currency === 'USD')
-      .map(mapHoldingItemRaw)
-  );
+  // 미국(USD)·국내(KRW) 보유를 모두 포함 — 통화가 섞이므로 정렬·합계는 통화별로 다룬다.
+  return sortHoldingsByMarketValue(holdings.items.map(mapHoldingItemRaw));
 }
 
 export function mapOrders(orders: OrdersPageRaw | null | undefined): Order[] {

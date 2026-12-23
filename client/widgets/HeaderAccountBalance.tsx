@@ -1,9 +1,9 @@
-import { formatUsd } from '../shared/lib/formatHoldings';
+import { formatKrw, formatUsd } from '../shared/lib/formatHoldings';
 import { useAccountSummary } from '../shared/hooks/useAccountSummary';
 import { Typography } from '../shared/ui/Typography';
 
 export function HeaderAccountBalance() {
-  const { isReady, totalAccountValue } = useAccountSummary();
+  const { isReady, totalAccountValue, totalKrwAccountValue } = useAccountSummary();
 
   if (!isReady) return null;
 
@@ -15,6 +15,11 @@ export function HeaderAccountBalance() {
           <Typography as="strong" size={16} className="header-account-balance__value">
             {formatUsd(totalAccountValue)}
           </Typography>
+          {totalKrwAccountValue !== undefined && (
+            <Typography as="strong" size={16} className="header-account-balance__value">
+              {formatKrw(totalKrwAccountValue)}
+            </Typography>
+          )}
         </div>
       </div>
     </div>

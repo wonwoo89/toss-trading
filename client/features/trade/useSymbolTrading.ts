@@ -92,6 +92,8 @@ export const MARKET_INITIAL_DELAY_MS = 0;
 export const CANDLE_INITIAL_DELAY_MS = 500;
 export const TRADE_INITIAL_DELAY_MS = 1000;
 export const PORTFOLIO_INITIAL_DELAY_MS = 1000;
+/** 원화 매수가능금액 갱신 주기 — 총 계좌(원화)·국내 주문가능금액 표시용이라 느려도 된다. */
+const KRW_BUYING_POWER_POLL_MS = 15_000;
 
 export function getCachedHoldings(accountSeq?: string) {
   if (!accountSeq) return [];
@@ -118,7 +120,13 @@ export function useSymbolTrading(
 ) {
   const { symbol, accountSeq, setBuyingPower, setTotalMarketValue, currentPrice } = options;
 
-  const { isReady: contextIsReady, buyingPower: contextBuyingPower } = useAppContext();
+  const {
+    isReady: contextIsReady,
+    buyingPower: contextBuyingPower,
+    krwBuyingPower,
+    setKrwBuyingPower,
+    setTotalKrwMarketValue,
+  } = useAppContext();
 
   // 주말/휴장 가드와 initial phase 를 훅 내부에서 완전 관리
   // 종목 시장(미국/국내)에 맞는 장 캘린더 — 국내는 서버가 미국과 같은 모양(pre/regular/after)으로 맞춰 내려준다.
@@ -546,30 +554,55 @@ export function useSymbolTrading(
   );
 
   const portfolioTotals = useMemo(() => {
+    // 통화가 섞이므로 합계는 USD 와 KRW 를 따로 낸다. 헤더/요약의 USD 합계에는 국내 종목을 넣지 않는다.
+    const usd = (item: HoldingItem) => item.currency !== 'KRW';
+    const visibleUsd = visibleHoldings.filter(usd);
     // 총 투자 금액(사이드바 요약)은 숨김 종목을 제외한 visible 기준.
-    const totalMarketValue = visibleHoldings.reduce(
-      (sum, item) => sum + (item.marketValue ?? 0),
-      0
-    );
+    const totalMarketValue = visibleUsd.reduce((sum, item) => sum + (item.marketValue ?? 0), 0);
     // 총 계좌(헤더)는 숨김 종목까지 포함한 전체 평가금액 기준.
-    const totalMarketValueAll = portfolioHoldings.reduce(
-      (sum, item) => sum + (item.marketValue ?? 0),
-      0
-    );
-    const totalPurchaseAmount = visibleHoldings.reduce(
+    const totalMarketValueAll = portfolioHoldings
+      .filter(usd)
+      .reduce((sum, item) => sum + (item.marketValue ?? 0), 0);
+    // 국내 보유도 숨김 포함 전체 — 헤더 '총 계좌'의 원화 합계에 쓴다.
+    const totalKrwMarketValueAll = portfolioHoldings
+      .filter((item) => !usd(item))
+      .reduce((sum, item) => sum + (item.marketValue ?? 0), 0);
+    const totalPurchaseAmount = visibleUsd.reduce(
       (sum, item) => sum + (item.purchaseAmount ?? 0),
       0
     );
     const totalProfitLoss =
-      visibleHoldings.length > 0
-        ? visibleHoldings.reduce((sum, item) => sum + (item.profitLoss ?? 0), 0)
+      visibleUsd.length > 0
+        ? visibleUsd.reduce((sum, item) => sum + (item.profitLoss ?? 0), 0)
         : undefined;
     const totalProfitLossRate =
       totalPurchaseAmount > 0 && totalProfitLoss !== undefined
         ? totalProfitLoss / totalPurchaseAmount
         : undefined;
 
-    return { totalMarketValue, totalMarketValueAll, totalProfitLoss, totalProfitLossRate };
+    const visibleKrw = visibleHoldings.filter((item) => item.currency === 'KRW');
+    let krwTotals:
+      | { marketValue: number; profitLoss: number; profitLossRate?: number }
+      | undefined;
+    if (visibleKrw.length > 0) {
+      const marketValue = visibleKrw.reduce((sum, item) => sum + (item.marketValue ?? 0), 0);
+      const purchase = visibleKrw.reduce((sum, item) => sum + (item.purchaseAmount ?? 0), 0);
+      const profitLoss = visibleKrw.reduce((sum, item) => sum + (item.profitLoss ?? 0), 0);
+      krwTotals = {
+        marketValue,
+        profitLoss,
+        profitLossRate: purchase > 0 ? profitLoss / purchase : undefined,
+      };
+    }
+
+    return {
+      totalMarketValue,
+      totalMarketValueAll,
+      totalKrwMarketValueAll,
+      totalProfitLoss,
+      totalProfitLossRate,
+      krwTotals,
+    };
   }, [visibleHoldings, portfolioHoldings]);
 
   // 총 계좌(헤더)는 숨김 포함 전체 평가금액을 context 로 동기화한다.
@@ -578,6 +611,10 @@ export function useSymbolTrading(
       setTotalMarketValue(portfolioTotals.totalMarketValueAll);
     }
   }, [portfolioTotals.totalMarketValueAll, setTotalMarketValue]);
+
+  useEffect(() => {
+    setTotalKrwMarketValue(portfolioTotals.totalKrwMarketValueAll);
+  }, [portfolioTotals.totalKrwMarketValueAll, setTotalKrwMarketValue]);
 
   const tradeRefreshSeqRef = useRef(0);
 
@@ -958,17 +995,15 @@ export function useSymbolTrading(
   });
   useEffect(() => () => clearTimeout(orderEventTimerRef.current), []);
 
-  // 국내(KRW) 종목은 원화 매수가능금액으로 주문한다(전역 buyingPower 는 USD). 국내 종목을 볼 때만 조회.
+  // 국내(KRW) 종목은 원화 매수가능금액으로 주문한다(전역 buyingPower 는 USD). 총 계좌 표시에도 쓰므로
+  // 종목 통화와 무관하게 항상 같이 조회해 context 에 둔다.
   const isKrwSymbol = liveMarket?.currency === 'KRW';
-  const isKrwSymbolRef = useRef(isKrwSymbol);
-  isKrwSymbolRef.current = isKrwSymbol;
-  const [krwBuyingPower, setKrwBuyingPower] = useState<number | undefined>(undefined);
 
   const refreshBuyingPower = useCallback(
     async (accSeq: string) => {
       const [buyingPowerRes, krwRes] = await Promise.all([
         api.getBuyingPower(accSeq).catch(() => null),
-        isKrwSymbolRef.current ? api.getBuyingPower(accSeq, 'KRW').catch(() => null) : null,
+        api.getBuyingPower(accSeq, 'KRW').catch(() => null),
       ]);
       if (buyingPowerRes && setBuyingPower) {
         const bp = toNumber(unwrapResult(buyingPowerRes).cashBuyingPower);
@@ -976,14 +1011,24 @@ export function useSymbolTrading(
       }
       if (krwRes) setKrwBuyingPower(toNumber(unwrapResult(krwRes).cashBuyingPower));
     },
-    [setBuyingPower]
+    [setBuyingPower, setKrwBuyingPower]
   );
 
-  // 종목 통화가 KRW 로 확정되는 시점(시세 응답 도착 후)에 원화 매수가능금액을 한 번 불러온다.
+  // 원화 매수가능금액 주기 갱신(체결·입출금 반영) — USD 는 포트폴리오 스냅샷 폴링이 갱신한다.
+  const krwBuyingPowerFetcher = useCallback(async () => {
+    if (!accountSeq) return null;
+    return toNumber(unwrapResult(await api.getBuyingPower(accountSeq, 'KRW')).cashBuyingPower);
+  }, [accountSeq]);
+  const krwBuyingPowerPolling = usePolling({
+    fetcher: krwBuyingPowerFetcher,
+    intervalMs: KRW_BUYING_POWER_POLL_MS,
+    enabled: effectiveAccountPollingEnabled,
+    resetKey: `krw-buying-power:${accountSeq ?? ''}`,
+    options: { initialDelayMs: PORTFOLIO_INITIAL_DELAY_MS },
+  });
   useEffect(() => {
-    if (!isKrwSymbol || !contextIsReady || !accountSeq) return;
-    void refreshBuyingPower(accountSeq);
-  }, [isKrwSymbol, contextIsReady, accountSeq, symbol, refreshBuyingPower]);
+    if (krwBuyingPowerPolling.data != null) setKrwBuyingPower(krwBuyingPowerPolling.data);
+  }, [krwBuyingPowerPolling.data, setKrwBuyingPower]);
 
   const cancelOrder = useCallback(
     async (orderId: string) => {

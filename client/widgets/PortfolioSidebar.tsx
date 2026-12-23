@@ -5,7 +5,7 @@ import { PortfolioStats } from './PortfolioStats';
 import { RecentViewedList } from './RecentViewedList';
 import { SegmentedControl } from '../shared/ui/SegmentedControl';
 import { Typography } from '../shared/ui/Typography';
-import { formatProfitLoss, formatUsd, getKrProfitLossClass } from '../shared/lib/formatHoldings';
+import { formatMoney, formatProfitLoss, getKrProfitLossClass } from '../shared/lib/formatHoldings';
 import { HOLDINGS_SORT_OPTIONS, sortHoldings, type HoldingsSort } from '../entities/position';
 import {
   getHoldingsSort,
@@ -26,6 +26,8 @@ interface PortfolioSidebarProps {
   totalMarketValue?: number;
   totalProfitLoss?: number;
   totalProfitLossRate?: number;
+  /** 국내(KRW) 보유 합계 — USD 합계와 섞지 않고 따로 표시. */
+  krwTotals?: { marketValue: number; profitLoss: number; profitLossRate?: number };
   holdings: HoldingItem[];
   hiddenHoldings?: HoldingItem[];
   onToggleHidden?: (symbol: string) => void;
@@ -103,7 +105,7 @@ function HoldingRow({
             size={14}
             className={`portfolio-holding-item__value ${flash ? `price-flash-${flash}` : ''}`}
           >
-            {formatUsd(item.marketValue)}
+            {formatMoney(item.marketValue, item.currency)}
           </Typography>
         </div>
         <div className="portfolio-holding-item__meta">
@@ -130,7 +132,7 @@ function HoldingRow({
             size={12}
             className={`portfolio-holding-item__pl ${getKrProfitLossClass(item.profitLoss) ?? ''}`}
           >
-            {formatProfitLoss(item.profitLoss, item.profitLossRate)}
+            {formatProfitLoss(item.profitLoss, item.profitLossRate, item.currency)}
           </Typography>
         </div>
       </div>
@@ -144,6 +146,7 @@ export function PortfolioSidebar({
   totalMarketValue,
   totalProfitLoss,
   totalProfitLossRate,
+  krwTotals,
   holdings,
   hiddenHoldings = [],
   onToggleHidden,
@@ -233,6 +236,7 @@ export function PortfolioSidebar({
           totalMarketValue={totalMarketValue}
           totalProfitLoss={totalProfitLoss}
           totalProfitLossRate={totalProfitLossRate}
+          krwTotals={krwTotals}
         />
       </section>
       <section className="panel portfolio-sidebar__holdings">

@@ -9,7 +9,7 @@ import {
 } from '../shared/lib/commissionBreakEven';
 import { buildHoldingPositionSnapshot } from '../shared/lib/holdingTarget';
 import { type MicrostructureBias } from '../shared/lib/marketMicrostructure';
-import { formatUsd } from '../shared/lib/formatHoldings';
+import { formatMoney } from '../shared/lib/formatHoldings';
 import { Typography } from '../shared/ui/Typography';
 import { formatWarningSummary } from '../shared/lib/warningLabels';
 import { describeHalt, shouldShowHalt } from '../shared/lib/tradeHalts';
@@ -24,6 +24,7 @@ import type {
 } from '../shared/types';
 
 interface ChartMarketContextPanelProps {
+  currency?: string;
   marketCalendar?: UsMarketCalendarRaw | null;
   calendarError?: string | null;
   calendarLoading?: boolean;
@@ -101,6 +102,7 @@ function MetricRow({ label, metrics }: { label: string; metrics: ContextMetric[]
 }
 
 export function ChartMarketContextPanel({
+  currency,
   marketCalendar,
   calendarError,
   calendarLoading = false,
@@ -195,7 +197,7 @@ export function ChartMarketContextPanel({
             <span className="market-context__metric market-context__metric--neutral">
               <Typography size={12} className="market-context__metric-label">평단</Typography>
               <Typography size={12} className="market-context__metric-value">
-                {formatUsd(position.averagePrice)}
+                {formatMoney(position.averagePrice, currency)}
               </Typography>
             </span>
             <span

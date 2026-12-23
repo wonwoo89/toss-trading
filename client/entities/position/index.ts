@@ -113,8 +113,15 @@ export function resolveLiveProfitLoss(
   return { profitLoss, profitLossRate };
 }
 
+/** 통화가 다른 금액은 직접 비교할 수 없어 USD 종목을 먼저, 그 외(KRW)를 뒤에 둔다. */
+function currencyRank(holding: HoldingItem) {
+  return holding.currency === 'KRW' ? 1 : 0;
+}
+
 export function sortHoldingsByMarketValue(holdings: HoldingItem[]): HoldingItem[] {
   return [...holdings].sort((a, b) => {
+    const rankDiff = currencyRank(a) - currencyRank(b);
+    if (rankDiff !== 0) return rankDiff;
     const marketValueDiff = (b.marketValue ?? 0) - (a.marketValue ?? 0);
     if (marketValueDiff !== 0) return marketValueDiff;
     return a.symbol.localeCompare(b.symbol);
@@ -142,6 +149,8 @@ export const HOLDINGS_SORT_OPTIONS: { value: HoldingsSort; label: string }[] = [
  */
 export function sortHoldings(holdings: HoldingItem[], sort: HoldingsSort): HoldingItem[] {
   const byMarketValue = (a: HoldingItem, b: HoldingItem) => {
+    const rankDiff = currencyRank(a) - currencyRank(b);
+    if (rankDiff !== 0) return rankDiff;
     const diff = (b.marketValue ?? 0) - (a.marketValue ?? 0);
     return diff !== 0 ? diff : a.symbol.localeCompare(b.symbol);
   };
@@ -164,7 +173,9 @@ export function sortHoldings(holdings: HoldingItem[], sort: HoldingsSort): Holdi
       diff = compareNullable(a.profitLossRate, b.profitLossRate, 'desc');
     else if (sort === 'profitRateAsc')
       diff = compareNullable(a.profitLossRate, b.profitLossRate, 'asc');
-    else if (sort === 'profitLoss') diff = compareNullable(a.profitLoss, b.profitLoss, 'desc');
+    else if (sort === 'profitLoss')
+      diff =
+        currencyRank(a) - currencyRank(b) || compareNullable(a.profitLoss, b.profitLoss, 'desc');
     else if (sort === 'name') diff = a.symbol.localeCompare(b.symbol);
     return diff !== 0 ? diff : byMarketValue(a, b);
   });
