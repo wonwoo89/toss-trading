@@ -61,6 +61,65 @@ marketRouter.get('/stocks/:symbol/warnings', async (req, res, next) => {
   }
 });
 
+/**
+ * 국내 종목 수급 묶음 — 투자자별 매매·프로그램매매·공매도·신용거래·대차거래 일별 기록을 한 번에 내려준다
+ * (브라우저 연결 수를 아끼고 토스 호출을 서버에서 캐시하기 위함). 일부만 실패해도 나머지는 내려주고,
+ * 실패한 항목은 null 로 둔다. 데이터는 일 단위로 갱신되므로 짧은 TTL 캐시를 쓴다.
+ */
+const FLOWS_TTL_MS = 5 * 60 * 1000;
+const flowsCache = new Map<string, { at: number; body: unknown }>();
+const FLOW_ENDPOINTS = {
+  investor: 'investor-trading',
+  program: 'program-trades',
+  shortSelling: 'short-selling',
+  credit: 'credit-trades',
+  lending: 'securities-lending',
+} as const;
+
+marketRouter.get('/stocks/:symbol/flows', async (req, res, next) => {
+  try {
+    const symbol = req.params.symbol.toUpperCase();
+    if (!/^\d[A-Z0-9]{5}$/.test(symbol)) {
+      res.status(400).json({ error: { message: 'KR symbol only' } });
+      return;
+    }
+    const count = Math.min(Math.max(Number(req.query.count) || 40, 1), 100);
+    const cacheKey = `${symbol}:${count}`;
+    const cached = flowsCache.get(cacheKey);
+    if (cached && Date.now() - cached.at < FLOWS_TTL_MS) {
+      res.json(cached.body);
+      return;
+    }
+
+    const entries = Object.entries(FLOW_ENDPOINTS);
+    const settled = await Promise.allSettled(
+      entries.map(([, path]) =>
+        tossRequest<{ result: { records: unknown[] } }>({
+          path: `/api/v1/stocks/${symbol}/${path}`,
+          query: { count },
+        })
+      )
+    );
+
+    const result: Record<string, unknown[] | null> = {};
+    settled.forEach((outcome, index) => {
+      result[entries[index][0]] = outcome.status === 'fulfilled' ? outcome.value.result.records : null;
+    });
+
+    // 전부 실패하면 캐시하지 않고 오류로 응답(일시 장애를 5분간 굳히지 않는다).
+    if (Object.values(result).every((value) => value === null)) {
+      const firstError = settled.find((o) => o.status === 'rejected') as PromiseRejectedResult | undefined;
+      throw firstError?.reason ?? new Error('flows unavailable');
+    }
+
+    const body = { result };
+    flowsCache.set(cacheKey, { at: Date.now(), body });
+    res.json(body);
+  } catch (error) {
+    next(error);
+  }
+});
+
 marketRouter.get('/prices/:symbol', async (req, res, next) => {
   try {
     const data = await tossRequest({
