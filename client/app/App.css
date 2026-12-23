@@ -1319,13 +1319,6 @@ textarea {
   cursor: pointer;
 }
 
-.portfolio-holdings-refresh {
-  display: flex;
-  justify-content: flex-end;
-  padding: 0 0.25rem 0.35rem;
-  font-size: 0.7rem;
-}
-
 .portfolio-holdings-sort__select:hover {
   color: var(--text-primary);
 }
