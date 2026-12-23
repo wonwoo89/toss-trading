@@ -6,6 +6,7 @@ const CandleChart = lazy(() =>
 );
 import { useTradeHalt } from '../shared/hooks/useTradeHalt';
 import { ChartMarketContextPanel } from './ChartMarketContextPanel';
+import { EvidencePanel } from './EvidencePanel';
 import { ChartOptionsMenu } from './ChartOptionsMenu';
 import { Button } from '../shared/ui/Button';
 import { StockLabel } from './StockLabel';
@@ -256,6 +257,7 @@ export function MarketPanel({
             warnings={warnings}
             halt={tradeHalt}
           />
+          <EvidencePanel symbol={symbol} currentPrice={currentPrice} currency={currency} />
         </div>
       </div>
         </div>
