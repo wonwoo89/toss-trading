@@ -16,6 +16,10 @@ import {
   type FlowMetrics,
 } from '../shared/lib/flows';
 import { ROW_HELP, TERM_HELP, helpKeyOf, rowHelpKeyOf } from '../shared/lib/evidenceHelp';
+import {
+  getStoredEvidenceCollapsed,
+  setStoredEvidenceCollapsed,
+} from '../shared/lib/evidenceCollapsePreference';
 import { formatMoney } from '../shared/lib/formatHoldings';
 import { AiAnalysisPanel } from './AiAnalysisPanel';
 import { unwrapResult } from '../shared/lib/parse';
@@ -504,6 +508,13 @@ function ChipRows({ rows, openRows, onToggleHelp }: ChipRowsProps) {
  * 매수·매도 신호나 평가는 표시하지 않는다(값과 정의만). 색은 부호(상승 빨강/하락 파랑) 표기뿐.
  */
 export function EvidencePanel({ symbol, stockName, currentPrice, currency }: EvidencePanelProps) {
+  // 접으면 일봉·수급 조회도 멈춘다(차트 영역을 넓게 쓰려는 용도). 접힘 상태는 저장해 둔다.
+  const [collapsed, setCollapsed] = useState(getStoredEvidenceCollapsed);
+  const toggleCollapsed = () =>
+    setCollapsed((prev) => {
+      setStoredEvidenceCollapsed(!prev);
+      return !prev;
+    });
   const fetcher = useCallback(async () => {
     if (!symbol) return null;
     const page = unwrapResult(await api.getCandles(symbol, '1d', DAILY_CANDLE_COUNT));
@@ -513,7 +524,7 @@ export function EvidencePanel({ symbol, stockName, currentPrice, currency }: Evi
   const { data: dailyCandles, error } = usePolling({
     fetcher,
     intervalMs: DAILY_CANDLE_POLL_MS,
-    enabled: Boolean(symbol),
+    enabled: Boolean(symbol) && !collapsed,
     resetKey: `evidence:${symbol ?? ''}`,
   });
 
@@ -526,7 +537,7 @@ export function EvidencePanel({ symbol, stockName, currentPrice, currency }: Evi
   const { data: rawFlows, error: flowsError } = usePolling({
     fetcher: flowsFetcher,
     intervalMs: FLOWS_POLL_MS,
-    enabled: Boolean(symbol) && isKr,
+    enabled: Boolean(symbol) && isKr && !collapsed,
     resetKey: `flows:${symbol ?? ''}`,
   });
   // AI 분석에 넘기는 스냅샷 — 이 패널이 보여주는 계산값 그대로(계정·보유 정보는 포함하지 않는다).
@@ -570,10 +581,31 @@ export function EvidencePanel({ symbol, stockName, currentPrice, currency }: Evi
   const anyOpen = allRowKeys.some((key) => openRows.has(key));
   const toggleAllHelp = () => setOpenRows(anyOpen ? new Set() : new Set(allRowKeys));
 
+  const collapseButton = (
+    <button
+      type="button"
+      className="evidence-collapse-btn"
+      aria-expanded={!collapsed}
+      aria-label={collapsed ? '판단 근거 펼치기' : '판단 근거 접기'}
+      onClick={toggleCollapsed}
+    >
+      <span className="evidence-collapse-btn__icon" aria-hidden="true">{collapsed ? '▸' : '▾'}</span>
+      <Typography size={12} as="span" className="evidence-panel__title">판단 근거</Typography>
+    </button>
+  );
+
+  if (collapsed) {
+    return (
+      <div className="market-context evidence-panel evidence-panel--collapsed" aria-label="판단 근거">
+        <div className="evidence-panel__header">{collapseButton}</div>
+      </div>
+    );
+  }
+
   return (
     <div className="market-context evidence-panel" aria-label="판단 근거">
       <div className="evidence-panel__header">
-        <Typography size={12} className="evidence-panel__title">판단 근거</Typography>
+        {collapseButton}
         <Typography size={12} className="evidence-panel__note">
           {metrics ? `일봉 ${metrics.sampleDays}일 기준 · ` : ''}참고용 계산값이며 매매 신호가 아닙니다
         </Typography>
