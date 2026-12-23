@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { Fragment, useCallback, useMemo, useState } from 'react';
 import { api } from '../shared/api/client';
 import { usePolling } from '../shared/hooks/usePolling';
 import { mapApiCandles } from '../shared/lib/candles';
@@ -15,6 +15,7 @@ import {
   computeFlowMetrics,
   type FlowMetrics,
 } from '../shared/lib/flows';
+import { ROW_HELP, TERM_HELP, helpKeyOf, rowHelpKeyOf } from '../shared/lib/evidenceHelp';
 import { formatMoney } from '../shared/lib/formatHoldings';
 import { unwrapResult } from '../shared/lib/parse';
 import { Typography } from '../shared/ui/Typography';
@@ -418,33 +419,80 @@ function buildFlowRows(f: FlowMetrics): EvidenceRow[] {
   return rows;
 }
 
-function ChipRows({ rows }: { rows: EvidenceRow[] }) {
+interface ChipRowsProps {
+  rows: EvidenceRow[];
+  openRows: ReadonlySet<string>;
+  onToggleHelp: (rowKey: string) => void;
+}
+
+function ChipRows({ rows, openRows, onToggleHelp }: ChipRowsProps) {
   return (
     <>
-      {rows.map((row) => (
-        <div className="market-context__row" key={row.key}>
-          <Typography size={12} className="market-context__row-label">{row.label}</Typography>
-          <div className="market-context__metrics">
-            {row.chips.map((chip) => (
-              <span className="market-context__metric" key={chip.key} title={chip.title}>
-                <Typography size={12} className="market-context__metric-label">{chip.label}</Typography>
-                <Typography
-                  size={12}
-                  className={`market-context__metric-value${
-                    chip.sign === undefined || chip.sign === 0
-                      ? ''
-                      : chip.sign > 0
-                        ? ' kr-profit'
-                        : ' kr-loss'
-                  }`}
-                >
-                  {chip.value}
-                </Typography>
+      {rows.map((row) => {
+        const open = openRows.has(row.key);
+        const summary = ROW_HELP[rowHelpKeyOf(row.key)];
+        // 같은 설명으로 묶이는 칩(기간별 수익률 등)은 한 번만 설명한다.
+        const terms = [...new Set(row.chips.map((chip) => helpKeyOf(chip.key)))].flatMap(
+          (key) => TERM_HELP[key] ?? []
+        );
+        return (
+          <Fragment key={row.key}>
+            <div className="market-context__row">
+              <span className="market-context__row-label evidence-row-label">
+                <Typography size={12} as="span">{row.label}</Typography>
+                {(summary || terms.length > 0) && (
+                  <button
+                    type="button"
+                    className={`evidence-help-btn${open ? ' is-open' : ''}`}
+                    aria-expanded={open}
+                    aria-label={`${row.label} 용어 설명 ${open ? '닫기' : '보기'}`}
+                    title="이 수치가 무엇인지 설명 보기"
+                    onClick={() => onToggleHelp(row.key)}
+                  >
+                    ?
+                  </button>
+                )}
               </span>
-            ))}
-          </div>
-        </div>
-      ))}
+              <div className="market-context__metrics">
+                {row.chips.map((chip) => (
+                  <span
+                    className="market-context__metric"
+                    key={chip.key}
+                    title={TERM_HELP[helpKeyOf(chip.key)]?.desc ?? chip.title}
+                  >
+                    <Typography size={12} className="market-context__metric-label">{chip.label}</Typography>
+                    <Typography
+                      size={12}
+                      className={`market-context__metric-value${
+                        chip.sign === undefined || chip.sign === 0
+                          ? ''
+                          : chip.sign > 0
+                            ? ' kr-profit'
+                            : ' kr-loss'
+                      }`}
+                    >
+                      {chip.value}
+                    </Typography>
+                  </span>
+                ))}
+              </div>
+            </div>
+            {open && (
+              <div className="evidence-help" role="note">
+                {summary && <p className="evidence-help__summary">{summary}</p>}
+                <dl className="evidence-help__terms">
+                  {terms.map((t) => (
+                    <div className="evidence-help__term" key={t.term}>
+                      <dt>{t.term}</dt>
+                      <dd>{t.desc}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            )}
+          </Fragment>
+        );
+      })}
     </>
   );
 }
@@ -484,6 +532,9 @@ export function EvidencePanel({ symbol, currentPrice, currency }: EvidencePanelP
     [isKr, rawFlows]
   );
 
+  // 용어 설명을 펼친 행. 헤더 버튼으로 전체 펼치기/접기.
+  const [openRows, setOpenRows] = useState<ReadonlySet<string>>(() => new Set());
+
   const metrics = useMemo(
     () => (dailyCandles ? computeEvidenceMetrics(dailyCandles, currentPrice) : undefined),
     [dailyCandles, currentPrice]
@@ -492,6 +543,17 @@ export function EvidencePanel({ symbol, currentPrice, currency }: EvidencePanelP
 
   if (!symbol) return null;
 
+  const allRowKeys = [...rows, ...flowRows].map((row) => row.key);
+  const toggleHelp = (rowKey: string) =>
+    setOpenRows((prev) => {
+      const next = new Set(prev);
+      if (next.has(rowKey)) next.delete(rowKey);
+      else next.add(rowKey);
+      return next;
+    });
+  const anyOpen = allRowKeys.some((key) => openRows.has(key));
+  const toggleAllHelp = () => setOpenRows(anyOpen ? new Set() : new Set(allRowKeys));
+
   return (
     <div className="market-context evidence-panel" aria-label="판단 근거">
       <div className="evidence-panel__header">
@@ -499,6 +561,14 @@ export function EvidencePanel({ symbol, currentPrice, currency }: EvidencePanelP
         <Typography size={12} className="evidence-panel__note">
           {metrics ? `일봉 ${metrics.sampleDays}일 기준 · ` : ''}참고용 계산값이며 매매 신호가 아닙니다
         </Typography>
+        <button
+          type="button"
+          className="evidence-help-all"
+          aria-pressed={anyOpen}
+          onClick={toggleAllHelp}
+        >
+          {anyOpen ? '용어 설명 접기' : '? 용어 설명 보기'}
+        </button>
       </div>
 
       {!metrics && (
@@ -513,7 +583,7 @@ export function EvidencePanel({ symbol, currentPrice, currency }: EvidencePanelP
         </Typography>
       )}
 
-      <ChipRows rows={rows} />
+      <ChipRows rows={rows} openRows={openRows} onToggleHelp={toggleHelp} />
 
       {isKr && (
         <>
@@ -532,7 +602,7 @@ export function EvidencePanel({ symbol, currentPrice, currency }: EvidencePanelP
                   : '수급 데이터 불러오는 중…'}
             </Typography>
           )}
-          <ChipRows rows={flowRows} />
+          <ChipRows rows={flowRows} openRows={openRows} onToggleHelp={toggleHelp} />
         </>
       )}
     </div>
