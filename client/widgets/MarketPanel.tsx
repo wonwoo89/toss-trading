@@ -213,6 +213,7 @@ export function MarketPanel({
             }
           >
             <CandleChart
+              key={`${symbol}:${candleInterval}`}
               candles={candles}
               averagePrice={averagePrice}
               openOrderLines={chartOpenOrderLines}
