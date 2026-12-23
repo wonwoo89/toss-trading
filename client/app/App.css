@@ -1431,6 +1431,12 @@ textarea {
 
 .portfolio-holding-item__name {
   min-width: 0;
+  font-weight: 600;
+}
+
+/* 이름이 있을 땐 코드·티커를 보조 정보로 */
+.portfolio-holding-item__symbol.is-secondary {
+  font-weight: 400;
   color: var(--text-secondary);
 }
 

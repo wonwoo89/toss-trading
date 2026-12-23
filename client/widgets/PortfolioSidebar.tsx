@@ -92,14 +92,23 @@ function HoldingRow({
                 {hotkey}
               </Typography>
             )}
-            <Typography size={14} className="portfolio-holding-item__symbol">
-              {item.symbol}
-            </Typography>
+            {/* 한글 종목명을 먼저(주 표기), 코드·티커는 뒤에 보조로 표시. 이름이 없으면 코드만. */}
             {item.name && (
-              <Typography size={12} truncate className="portfolio-holding-item__name">
+              <Typography
+                size={14}
+                truncate
+                title={item.name}
+                className="portfolio-holding-item__name"
+              >
                 {item.name}
               </Typography>
             )}
+            <Typography
+              size={item.name ? 12 : 14}
+              className={`portfolio-holding-item__symbol${item.name ? ' is-secondary' : ''}`}
+            >
+              {item.symbol}
+            </Typography>
           </span>
           <Typography
             size={14}

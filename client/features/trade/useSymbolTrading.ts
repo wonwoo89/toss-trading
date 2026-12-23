@@ -55,7 +55,10 @@ import {
   isUsMarketHoliday,
   shouldEnableRecurringMarketPolling,
 } from '../../shared/lib/usMarketCalendar';
-import { resolveUsCommissionRatePercent } from '../../shared/lib/commissionBreakEven';
+import {
+  commissionMarketOf,
+  resolveCommissionRatePercent,
+} from '../../shared/lib/commissionBreakEven';
 import { mapApiCandles } from '../../shared/lib/candles';
 import { resolvePreviousClose } from '../../shared/lib/marketAnalytics';
 import type {
@@ -782,7 +785,11 @@ export function useSymbolTrading(
         sellQuantity,
         profitRatePercent,
         getTakeProfitCostContext(state.holding),
-        resolveUsCommissionRatePercent(commissionsPolling.data ?? undefined)
+        resolveCommissionRatePercent(
+          commissionsPolling.data ?? undefined,
+          commissionMarketOf(state.holding?.currency)
+        ),
+        state.holding?.currency
       );
 
       const createdOrder = unwrapResult(
@@ -1171,8 +1178,12 @@ export function useSymbolTrading(
 
   // commission + marketPanelProps 는 이제 훅 내부에서 조립 (StockPage 경량화)
   const commissionRatePercent = useMemo(
-    () => resolveUsCommissionRatePercent(commissionsPolling.data ?? undefined),
-    [commissionsPolling.data]
+    () =>
+      resolveCommissionRatePercent(
+        commissionsPolling.data ?? undefined,
+        commissionMarketOf(liveMarket?.currency)
+      ),
+    [commissionsPolling.data, liveMarket?.currency]
   );
 
   // per-symbol trade snapshot 이 sellableQuantity 를 주지 않더라도
