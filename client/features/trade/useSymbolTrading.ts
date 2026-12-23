@@ -253,9 +253,8 @@ export function useSymbolTrading(
   const handleCandleIntervalChange = useCallback((interval: CandleInterval) => {
     setCandleInterval(interval);
     setStoredCandleInterval(interval);
-    // 봉 단위 전환 시 전체 새로고침 — 저장된 단위로 차트·지표·폴링을 처음부터 다시 구성해
-    // 이전 단위의 잔존 시리즈/스케일이 섞이는 문제를 원천 차단한다(사용자 요청).
-    window.location.reload();
+    // 전체 새로고침 대신 MarketPanel 이 CandleChart 를 `key={symbol:interval}` 로 리마운트해
+    // 이전 단위의 잔존 시리즈/스케일이 섞이지 않게 한다(캔들·폴링은 useChartCandles 가 단위 변경에 맞춰 재구성).
   }, []);
 
   const handleTakeProfitRateChange = useCallback((rate: number) => {
