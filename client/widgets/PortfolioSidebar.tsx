@@ -249,6 +249,16 @@ export function PortfolioSidebar({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [navigate]);
 
+  const refreshNotice = (
+    <Typography size={12} className="price-meta portfolio-holdings-refresh">
+      <span
+        className={`refresh-dot${holdingsRefreshing ? ' is-active' : ''}`}
+        aria-hidden={!holdingsRefreshing}
+      />
+      {holdingsPollIntervalMs / 1000}초마다 갱신
+    </Typography>
+  );
+
   return (
     <aside className="portfolio-sidebar">
       <section className="panel portfolio-sidebar__summary">
@@ -268,13 +278,6 @@ export function PortfolioSidebar({
             value={listTab}
             onChange={setListTab}
           />
-          <Typography size={14} className="price-meta">
-            <span
-              className={`refresh-dot${holdingsRefreshing ? ' is-active' : ''}`}
-              aria-hidden={!holdingsRefreshing}
-            />
-            {holdingsPollIntervalMs / 1000}초마다 갱신
-          </Typography>
         </div>
 
         <div className="panel-body portfolio-holdings-list">
@@ -306,6 +309,7 @@ export function PortfolioSidebar({
                   </select>
                 </div>
               )}
+              {refreshNotice}
               {holdings.length === 0 ? (
                 <Typography size={14} as="p" className="hint">
                   보유한 종목이 없습니다.
