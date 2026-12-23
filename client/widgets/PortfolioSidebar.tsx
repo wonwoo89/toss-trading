@@ -33,8 +33,6 @@ interface PortfolioSidebarProps {
   onToggleHidden?: (symbol: string) => void;
   openOrders: Order[];
   activeSymbol?: string;
-  holdingsPollIntervalMs?: number;
-  holdingsRefreshing?: boolean;
   onCancelOrder: (orderId: string) => Promise<void>;
 }
 
@@ -161,8 +159,6 @@ export function PortfolioSidebar({
   onToggleHidden,
   openOrders,
   activeSymbol,
-  holdingsPollIntervalMs = 5000,
-  holdingsRefreshing,
   onCancelOrder,
 }: PortfolioSidebarProps) {
   const navigate = useNavigate();
@@ -268,13 +264,26 @@ export function PortfolioSidebar({
             value={listTab}
             onChange={setListTab}
           />
-          <Typography size={14} className="price-meta">
-            <span
-              className={`refresh-dot${holdingsRefreshing ? ' is-active' : ''}`}
-              aria-hidden={!holdingsRefreshing}
-            />
-            {holdingsPollIntervalMs / 1000}초마다 갱신
-          </Typography>
+          {listTab === 'holdings' && holdings.length > 1 && (
+            <div className="portfolio-holdings-sort">
+              <select
+                className="portfolio-holdings-sort__select"
+                aria-label="보유 종목 정렬"
+                value={sort}
+                onChange={(event) => {
+                  setHoldingsSort(event.target.value as HoldingsSort);
+                  // 포커스가 select 에 남으면 Option+숫자 단축키가 입력창 포커스로 간주돼 막힌다.
+                  event.target.blur();
+                }}
+              >
+                {HOLDINGS_SORT_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
         </div>
 
         <div className="panel-body portfolio-holdings-list">
@@ -286,26 +295,6 @@ export function PortfolioSidebar({
             />
           ) : (
             <>
-              {holdings.length > 1 && (
-                <div className="portfolio-holdings-sort">
-                  <select
-                    className="portfolio-holdings-sort__select"
-                    aria-label="보유 종목 정렬"
-                    value={sort}
-                    onChange={(event) => {
-                      setHoldingsSort(event.target.value as HoldingsSort);
-                      // 포커스가 select 에 남으면 Option+숫자 단축키가 입력창 포커스로 간주돼 막힌다.
-                      event.target.blur();
-                    }}
-                  >
-                    {HOLDINGS_SORT_OPTIONS.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
               {holdings.length === 0 ? (
                 <Typography size={14} as="p" className="hint">
                   보유한 종목이 없습니다.

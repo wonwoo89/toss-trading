@@ -1306,7 +1306,7 @@ textarea {
 .portfolio-holdings-sort {
   display: flex;
   justify-content: flex-end;
-  padding: 0 0.25rem 0.25rem;
+  margin-left: auto;
 }
 
 .portfolio-holdings-sort__select {

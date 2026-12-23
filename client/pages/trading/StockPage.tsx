@@ -27,7 +27,7 @@ import {
 
 import { useAppContext } from '../../app/providers/AppContext';
 import { useToast } from '../../app/providers/ToastContext';
-import { HOLDINGS_POLL_MS, useTrading, useFocusOnSymbol } from '../../features/trade';
+import { useTrading, useFocusOnSymbol } from '../../features/trade';
 import { floorToTickForCurrency } from '../../shared/lib/priceTick';
 import { formatPrice } from '../../shared/lib/formatHoldings';
 
@@ -59,7 +59,6 @@ export function StockPage() {
     createOrder,
     cancelOrder,
     portfolioTotals,
-    holdingsRefreshing,
     marketPanelProps,
     orderFormProps,
   } = useTrading({
@@ -247,8 +246,6 @@ export function StockPage() {
           onToggleHidden={toggleHiddenSymbol}
           openOrders={portfolioOpenOrders}
           activeSymbol={symbol}
-          holdingsPollIntervalMs={HOLDINGS_POLL_MS}
-          holdingsRefreshing={holdingsRefreshing}
           onCancelOrder={cancelOrder}
         />
         {hasSymbol && symbol ? (
