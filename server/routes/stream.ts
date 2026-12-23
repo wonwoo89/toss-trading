@@ -47,7 +47,7 @@ streamRouter.get('/orders', (req, res) => {
 });
 
 /**
- * 실시간 시세 SSE (미국 종목) — 체결 + 호가를 한 연결로 내려준다(브라우저 동시 연결 수 절약).
+ * 실시간 시세 SSE (미국·국내 종목 — 시장은 종목코드로 판별) — 체결 + 호가를 한 연결로 내려준다(브라우저 동시 연결 수 절약).
  *  - event: trade      → data: { price, volume, timestamp, currency }
  *  - event: orderbook  → data: { timestamp, currency, asks[], bids[] }  (REST 호가 조회와 같은 모양, 전체 스냅샷)
  *  - event: resync     → 연결이 끊겼다 복구됨 — 놓친 데이터가 있을 수 있어 REST 로 보정해야 한다.

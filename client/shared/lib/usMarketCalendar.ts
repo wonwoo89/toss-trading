@@ -66,6 +66,20 @@ export function formatCountdown(remainingMs: number) {
   return `${minutes}:${String(seconds).padStart(2, '0')}`;
 }
 
+export type CalendarMarket = 'us' | 'kr';
+
+/** 종목코드로 시장 판별 — 국내(KRX)는 숫자로 시작하는 6자리 코드(서버 `marketOfSymbol` 과 동일 규칙). */
+export function calendarMarketOf(symbol?: string): CalendarMarket {
+  return symbol && /^\d[A-Z0-9]{5}$/.test(symbol.toUpperCase()) ? 'kr' : 'us';
+}
+
+/** 시장 기준 주말 여부 — 미국은 Eastern Time, 국내는 KST. */
+export function isMarketWeekend(market: CalendarMarket, date = new Date()): boolean {
+  if (market === 'us') return isUsWeekend(date);
+  const day = new Date(date.toLocaleString('en-US', { timeZone: 'Asia/Seoul' })).getDay();
+  return day === 0 || day === 6;
+}
+
 export function isUsWeekend(date = new Date()): boolean {
   // 미국 장 기준 (Eastern Time)으로 주말 여부 판단
   const etDate = new Date(date.toLocaleString('en-US', { timeZone: 'America/New_York' }));
@@ -84,8 +98,11 @@ export function isUsMarketHoliday(today: UsMarketDayRaw | undefined): boolean {
   return !dayHasAnySession(today);
 }
 
-export function shouldEnableRecurringMarketPolling(today: UsMarketDayRaw | undefined): boolean {
-  if (isUsWeekend()) {
+export function shouldEnableRecurringMarketPolling(
+  today: UsMarketDayRaw | undefined,
+  market: CalendarMarket = 'us'
+): boolean {
+  if (isMarketWeekend(market)) {
     // 주말이면 calendar 로드 전까지는 초기 요청을 허용하고,
     // holiday 정보가 오면 폴링 중단
     return !today || !isUsMarketHoliday(today);

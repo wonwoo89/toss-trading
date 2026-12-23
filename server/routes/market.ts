@@ -195,6 +195,49 @@ marketRouter.get('/exchange-rate', async (req, res, next) => {
   }
 });
 
+interface KrSession {
+  startTime: string;
+  endTime: string;
+}
+interface KrDay {
+  date: string;
+  integrated?: {
+    preMarket?: KrSession | null;
+    regularMarket?: KrSession | null;
+    afterMarket?: KrSession | null;
+  } | null;
+}
+
+/** 국내 캘린더(통합 KRX+NXT)를 미국 캘린더와 같은 모양으로 — 클라이언트의 세션 판정 로직을 그대로 쓰기 위함. */
+function normalizeKrDay(day: KrDay) {
+  const h = day.integrated;
+  return {
+    date: day.date,
+    preMarket: h?.preMarket ?? null,
+    regularMarket: h?.regularMarket ?? null,
+    afterMarket: h?.afterMarket ?? null,
+  };
+}
+
+marketRouter.get('/market-calendar/kr', async (_req, res, next) => {
+  try {
+    const data = await tossRequest<{
+      result: { today: KrDay; previousBusinessDay: KrDay; nextBusinessDay: KrDay };
+    }>({ path: '/api/v1/market-calendar/KR' });
+    const { today, previousBusinessDay, nextBusinessDay } = data.result;
+    res.json({
+      ...data,
+      result: {
+        today: normalizeKrDay(today),
+        previousBusinessDay: normalizeKrDay(previousBusinessDay),
+        nextBusinessDay: normalizeKrDay(nextBusinessDay),
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
 marketRouter.get('/market-calendar/us', async (_req, res, next) => {
   try {
     const data = await tossRequest({ path: '/api/v1/market-calendar/US' });
