@@ -800,6 +800,17 @@ export function OrderForm({
     />
   );
 
+  // 비율 선택 시 인풋에 실제 예정 수량을 보여준다. 매수는 주문가능 금액, 매도는 보유 수량 기준이라 값이 달라
+  // 값(value)으로 채우지 않고(채우면 직접 입력이 되어 비율이 해제됨) 안내 문구로 둘 다 표시한다.
+  const quantityPlaceholder = (() => {
+    if (selectedQuantityPercent === undefined) return '수량 직접 입력';
+    const fmt = (n: number | undefined) => (n === undefined ? '-' : `${n.toLocaleString('ko-KR')}주`);
+    const parts = useProfitOrder
+      ? [`매도 ${fmt(sellQuantityForPercent)}`]
+      : [`매수 ${fmt(buyQuantityForPercent)}`, `매도 ${fmt(sellQuantityForPercent)}`];
+    return `${selectedQuantityPercent}% · ${parts.join(' / ')}`;
+  })();
+
   // 수량 섹션 — 가격/수익률 모드 공통(직접 입력 + 비율 %).
   const quantitySection = (
     <div className="order-form__section">
@@ -810,11 +821,7 @@ export function OrderForm({
           className="order-price-field"
           type="number"
           value={quantity}
-          placeholder={
-            selectedQuantityPercent !== undefined
-              ? `비율 ${selectedQuantityPercent}% 적용중`
-              : '수량 직접 입력'
-          }
+          placeholder={quantityPlaceholder}
           onChange={(e) => handleQuantityInput(e.target.value)}
         />
         <Button
