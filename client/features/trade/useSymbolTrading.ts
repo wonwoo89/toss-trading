@@ -546,30 +546,44 @@ export function useSymbolTrading(
   );
 
   const portfolioTotals = useMemo(() => {
+    // 통화가 섞이므로 합계는 USD 와 KRW 를 따로 낸다. 헤더/요약의 USD 합계에는 국내 종목을 넣지 않는다.
+    const usd = (item: HoldingItem) => item.currency !== 'KRW';
+    const visibleUsd = visibleHoldings.filter(usd);
     // 총 투자 금액(사이드바 요약)은 숨김 종목을 제외한 visible 기준.
-    const totalMarketValue = visibleHoldings.reduce(
-      (sum, item) => sum + (item.marketValue ?? 0),
-      0
-    );
+    const totalMarketValue = visibleUsd.reduce((sum, item) => sum + (item.marketValue ?? 0), 0);
     // 총 계좌(헤더)는 숨김 종목까지 포함한 전체 평가금액 기준.
-    const totalMarketValueAll = portfolioHoldings.reduce(
-      (sum, item) => sum + (item.marketValue ?? 0),
-      0
-    );
-    const totalPurchaseAmount = visibleHoldings.reduce(
+    const totalMarketValueAll = portfolioHoldings
+      .filter(usd)
+      .reduce((sum, item) => sum + (item.marketValue ?? 0), 0);
+    const totalPurchaseAmount = visibleUsd.reduce(
       (sum, item) => sum + (item.purchaseAmount ?? 0),
       0
     );
     const totalProfitLoss =
-      visibleHoldings.length > 0
-        ? visibleHoldings.reduce((sum, item) => sum + (item.profitLoss ?? 0), 0)
+      visibleUsd.length > 0
+        ? visibleUsd.reduce((sum, item) => sum + (item.profitLoss ?? 0), 0)
         : undefined;
     const totalProfitLossRate =
       totalPurchaseAmount > 0 && totalProfitLoss !== undefined
         ? totalProfitLoss / totalPurchaseAmount
         : undefined;
 
-    return { totalMarketValue, totalMarketValueAll, totalProfitLoss, totalProfitLossRate };
+    const visibleKrw = visibleHoldings.filter((item) => item.currency === 'KRW');
+    let krwTotals:
+      | { marketValue: number; profitLoss: number; profitLossRate?: number }
+      | undefined;
+    if (visibleKrw.length > 0) {
+      const marketValue = visibleKrw.reduce((sum, item) => sum + (item.marketValue ?? 0), 0);
+      const purchase = visibleKrw.reduce((sum, item) => sum + (item.purchaseAmount ?? 0), 0);
+      const profitLoss = visibleKrw.reduce((sum, item) => sum + (item.profitLoss ?? 0), 0);
+      krwTotals = {
+        marketValue,
+        profitLoss,
+        profitLossRate: purchase > 0 ? profitLoss / purchase : undefined,
+      };
+    }
+
+    return { totalMarketValue, totalMarketValueAll, totalProfitLoss, totalProfitLossRate, krwTotals };
   }, [visibleHoldings, portfolioHoldings]);
 
   // 총 계좌(헤더)는 숨김 포함 전체 평가금액을 context 로 동기화한다.

@@ -241,6 +241,7 @@ export function StockPage() {
           totalMarketValue={portfolioTotals.totalMarketValue}
           totalProfitLoss={portfolioTotals.totalProfitLoss}
           totalProfitLossRate={portfolioTotals.totalProfitLossRate}
+          krwTotals={portfolioTotals.krwTotals}
           holdings={visibleHoldings}
           hiddenHoldings={hiddenHoldings}
           onToggleHidden={toggleHiddenSymbol}

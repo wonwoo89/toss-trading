@@ -180,6 +180,8 @@ export interface ChartCandle {
 export interface HoldingItem {
   symbol: string;
   name?: string;
+  /** 종목 통화(KRW/USD). 목록 표기·합계 분리에 사용. */
+  currency?: string;
   quantity: number;
   averagePrice?: number;
   currentPrice?: number;
