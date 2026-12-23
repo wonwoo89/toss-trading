@@ -26,7 +26,11 @@ import {
   getStoredQuantityPercent,
   setStoredQuantityPercent,
 } from '../shared/lib/quantityPercentPreference';
-import { tickSizeFor, floorToTick } from '../shared/lib/usTick';
+import {
+  KR_HIGH_VALUE_ORDER_KRW,
+  floorToTickForCurrency,
+  tickSizeForCurrency,
+} from '../shared/lib/priceTick';
 import {
   calculateTakeProfitSellPrice,
   estimateNetSellProfit,
@@ -90,13 +94,15 @@ function formatOrderQuantity(value: number) {
 }
 
 // 가격 입력칸용 값. 콤마 없이 $1 미만은 4자리·그 외 2자리까지, 불필요한 0 제거.
-function priceInputValue(value: number) {
+function priceInputValue(value: number, currency?: string) {
+  if (currency === 'KRW') return String(Math.round(value));
   return String(Number(value.toFixed(usdMaxFractionDigits(value))));
 }
 
 // 숫자(소수) 입력 정제 — 숫자와 점 1개만 허용. 빈 값 허용(가격은 비우면 현재가 사용).
 // type="number" 의 강제 변환/스피너 없이 자유 편집 + 소수 키보드(inputMode)를 쓰기 위함.
-function sanitizeDecimalInput(raw: string) {
+function sanitizeDecimalInput(raw: string, integerOnly = false) {
+  if (integerOnly) return raw.replace(/[^0-9]/g, '');
   let s = raw.replace(/[^0-9.]/g, '');
   const dot = s.indexOf('.');
   if (dot !== -1) s = s.slice(0, dot + 1) + s.slice(dot + 1).replace(/\./g, '');
@@ -180,6 +186,8 @@ export function OrderForm({
   onCancelAllOrders,
   onSubmit,
 }: OrderFormProps) {
+  // 주문은 미국(USD)·국내(KRW) 종목만 지원. 그 외 통화는 조회 전용(주문 UI 숨김).
+  const isKrw = currency === 'KRW';
   const [side, setSide] = useState<'BUY' | 'SELL'>('BUY');
   const pendingSideRef = useRef<'BUY' | 'SELL' | null>(null);
   // 제출 직전 결정된 주문 수량(사이드별 %기준). 설정돼 있으면 handleSubmit 이 이 값을 우선 사용.
@@ -195,7 +203,10 @@ export function OrderForm({
   const [price, setPrice] = useState('');
   const [orderAmount, setOrderAmount] = useState('');
   // 주문 방식(가격/수익률/금액)은 영속 — 종목 전환(key 리마운트)·새로고침에도 마지막 선택 유지.
-  const [orderEntryMode, setOrderEntryMode] = useState<OrderEntryMode>(getStoredOrderEntryMode);
+  const [storedEntryMode, setOrderEntryMode] = useState<OrderEntryMode>(getStoredOrderEntryMode);
+  // 금액 주문은 미국 시장가 전용, 수익률 매도 계산은 USD(센트·미국 수수료) 전제 — 국내 종목에서는
+  // 저장값이 '금액'/'수익률'이어도 '가격'으로 취급한다(저장값은 유지해 미국 종목에서 그대로 복원).
+  const orderEntryMode: OrderEntryMode = isKrw ? 'price' : storedEntryMode;
   const useAmountOrder = orderEntryMode === 'amount';
   const useProfitOrder = orderEntryMode === 'profit';
   // 목표 수익률(평단 대비 %) — 수익률 매도 지정가 자동 계산에 사용.
@@ -206,9 +217,9 @@ export function OrderForm({
   const formRef = useRef<HTMLFormElement>(null);
   const limitPriceManualRef = useRef(false);
 
-  // 주문/자동매매는 현재 미국주식(USD)만 지원. 국내주식(KRW 등)은 조회 전용으로,
-  // 시세·차트·보유는 보여주되 주문 실행 UI 전체를 숨기고 안내만 노출한다.
-  const isOrderable = currency === 'USD';
+  const isOrderable = currency === 'USD' || isKrw;
+  const currencyRef = useRef(currency);
+  currencyRef.current = currency;
 
   // Reset form state when symbol changes (for navigation without full reload)
   // This ensures inputs are fresh for the new symbol's data
@@ -495,14 +506,16 @@ export function OrderForm({
   const stepPrice = (dir: 1 | -1) => {
     const base = Number(price) || currentPrice;
     if (base === undefined || !Number.isFinite(base) || base <= 0) return;
-    const next = base + dir * tickSizeFor(base);
+    // 국내는 스텝 방향에 따라 경계 가격대의 호가단위가 달라지므로 이동 후 가격대 기준으로 내림 보정한다.
+    const raw = base + dir * tickSizeForCurrency(base, currency);
+    const next = isKrw ? floorToTickForCurrency(raw, currency) ?? raw : raw;
     if (next <= 0) return;
     if (priceMode !== 'limit') {
       setPriceMode('limit');
       setStoredPriceMode('limit');
     }
     limitPriceManualRef.current = true;
-    setPrice(priceInputValue(next));
+    setPrice(priceInputValue(next, currency));
   };
 
   // 호가 패널의 가격 탭 → 지정가 모드로 전환 + 해당 가격 입력(빠른 지정가 주문).
@@ -511,7 +524,7 @@ export function OrderForm({
       setPriceMode('limit');
       setStoredPriceMode('limit');
       limitPriceManualRef.current = true;
-      setPrice(priceInputValue(p));
+      setPrice(priceInputValue(p, currencyRef.current));
     });
   }, []);
 
@@ -529,7 +542,7 @@ export function OrderForm({
 
   // 직접 입력 우선 — 값을 입력하면 비율 선택을 해제한다.
   const handleQuantityInput = (value: string) => {
-    const sanitized = sanitizeDecimalInput(value);
+    const sanitized = sanitizeDecimalInput(value, isKrw);
     setQuantity(sanitized);
     if (sanitized.trim() !== '') setSelectedQuantityPercent(undefined);
   };
@@ -733,10 +746,18 @@ export function OrderForm({
         payload.orderType = 'MARKET';
       } else if (priceMode === 'current') {
         payload.orderType = 'LIMIT';
-        payload.price = floorToTick(currentPrice);
+        payload.price = floorToTickForCurrency(currentPrice, currency);
       } else {
         payload.orderType = 'LIMIT';
-        payload.price = floorToTick(Number(price || currentPrice));
+        payload.price = floorToTickForCurrency(Number(price || currentPrice), currency);
+      }
+    }
+
+    // 국내 1억원 이상 주문은 API 가 확인 플래그를 요구한다(금액 = 지정가/현재가 × 수량).
+    if (isKrw && payload.quantity !== undefined) {
+      const unit = payload.price ?? currentPrice;
+      if (unit !== undefined && unit * payload.quantity >= KR_HIGH_VALUE_ORDER_KRW) {
+        payload.confirmHighValueOrder = true;
       }
     }
 
@@ -745,7 +766,7 @@ export function OrderForm({
     try {
       await onSubmit(payload);
 
-      showToast(formatOrderSuccessMessage(payload), 'success');
+      showToast(formatOrderSuccessMessage(payload, currency), 'success');
     } catch (error) {
       showToast(error instanceof Error ? error.message : '주문에 실패했습니다.', 'error');
     } finally {
@@ -769,9 +790,9 @@ export function OrderForm({
           value: 'profit',
           label: '수익률',
           // 평단이 없으면(미보유) 수익률 매도 불가
-          disabled: !(holdingAveragePrice !== undefined && holdingAveragePrice > 0),
+          disabled: isKrw || !(holdingAveragePrice !== undefined && holdingAveragePrice > 0),
         },
-        { value: 'amount', label: '금액' },
+        { value: 'amount', label: '금액', disabled: isKrw },
       ]}
     />
   );
@@ -864,10 +885,10 @@ export function OrderForm({
           />
         </div>
 
-        {/* 국내주식 등 비(非)USD 종목은 조회 전용 — 주문 입력/실행 UI를 숨기고 안내만 노출 */}
+        {/* USD·KRW 외 통화는 조회 전용 — 주문 입력/실행 UI를 숨기고 안내만 노출 */}
         {!isOrderable && (
           <Typography as="p" size={14} className="order-form__readonly-notice hint">
-            국내주식은 현재 조회 전용입니다(주문 준비 중). 시세·차트·보유 현황만 표시됩니다.
+            이 종목은 조회 전용입니다. 시세·차트·보유 현황만 표시됩니다.
           </Typography>
         )}
 
@@ -992,11 +1013,11 @@ export function OrderForm({
                   type="number"
                   value={price}
                   placeholder={
-                    priceMode === 'market' ? '시장가' : currentPrice ? String(currentPrice) : '0.00'
+                    priceMode === 'market' ? '시장가' : currentPrice ? String(currentPrice) : isKrw ? '0' : '0.00'
                   }
                   onChange={(e) => {
                     limitPriceManualRef.current = true;
-                    setPrice(sanitizeDecimalInput(e.target.value));
+                    setPrice(sanitizeDecimalInput(e.target.value, isKrw));
                   }}
                   disabled={isPriceInputDisabled}
                   required={priceMode === 'limit'}

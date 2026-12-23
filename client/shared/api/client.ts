@@ -116,8 +116,10 @@ export const api = {
   getTradeHalts: () => request<ApiEnvelope<TradeHaltRaw[]>>('/market/halts'),
   getHoldings: (accountSeq?: string) =>
     request<ApiEnvelope<HoldingsRaw>>('/account/holdings', { accountSeq }),
-  getBuyingPower: (accountSeq?: string) =>
-    request<ApiEnvelope<BuyingPowerRaw>>('/account/buying-power?currency=USD', { accountSeq }),
+  getBuyingPower: (accountSeq?: string, currency: 'USD' | 'KRW' = 'USD') =>
+    request<ApiEnvelope<BuyingPowerRaw>>(`/account/buying-power?currency=${currency}`, {
+      accountSeq,
+    }),
   getCommissions: (accountSeq?: string) =>
     request<ApiEnvelope<CommissionRaw[]>>('/account/commissions', { accountSeq }),
   getSellableQuantity: (symbol: string, accountSeq?: string) =>
