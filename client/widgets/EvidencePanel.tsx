@@ -17,6 +17,7 @@ import {
 } from '../shared/lib/flows';
 import { ROW_HELP, TERM_HELP, helpKeyOf, rowHelpKeyOf } from '../shared/lib/evidenceHelp';
 import { formatMoney } from '../shared/lib/formatHoldings';
+import { AiAnalysisPanel } from './AiAnalysisPanel';
 import { unwrapResult } from '../shared/lib/parse';
 import { Typography } from '../shared/ui/Typography';
 
@@ -30,6 +31,7 @@ const SHORT_HISTORY_DAYS = 60;
 
 interface EvidencePanelProps {
   symbol?: string;
+  stockName?: string;
   currentPrice?: number;
   currency?: string;
 }
@@ -501,7 +503,7 @@ function ChipRows({ rows, openRows, onToggleHelp }: ChipRowsProps) {
  * 판단 근거 패널 — 토스 일봉 데이터에서 계산한 객관 지표를 보여준다.
  * 매수·매도 신호나 평가는 표시하지 않는다(값과 정의만). 색은 부호(상승 빨강/하락 파랑) 표기뿐.
  */
-export function EvidencePanel({ symbol, currentPrice, currency }: EvidencePanelProps) {
+export function EvidencePanel({ symbol, stockName, currentPrice, currency }: EvidencePanelProps) {
   const fetcher = useCallback(async () => {
     if (!symbol) return null;
     const page = unwrapResult(await api.getCandles(symbol, '1d', DAILY_CANDLE_COUNT));
@@ -527,6 +529,20 @@ export function EvidencePanel({ symbol, currentPrice, currency }: EvidencePanelP
     enabled: Boolean(symbol) && isKr,
     resetKey: `flows:${symbol ?? ''}`,
   });
+  // AI 분석에 넘기는 스냅샷 — 이 패널이 보여주는 계산값 그대로(계정·보유 정보는 포함하지 않는다).
+  const aiSnapshot = useMemo(() => {
+    if (!symbol || !dailyCandles) return undefined;
+    const indicators = computeEvidenceMetrics(dailyCandles, currentPrice);
+    if (!indicators) return undefined;
+    return {
+      symbol,
+      currency,
+      currentPrice,
+      indicators,
+      flows: isKr && rawFlows ? computeFlowMetrics(rawFlows) : undefined,
+    };
+  }, [symbol, dailyCandles, currentPrice, currency, isKr, rawFlows]);
+
   const flowRows = useMemo(
     () => (isKr && rawFlows ? buildFlowRows(computeFlowMetrics(rawFlows)) : []),
     [isKr, rawFlows]
@@ -605,6 +621,8 @@ export function EvidencePanel({ symbol, currentPrice, currency }: EvidencePanelP
           <ChipRows rows={flowRows} openRows={openRows} onToggleHelp={toggleHelp} />
         </>
       )}
+
+      <AiAnalysisPanel symbol={symbol} stockName={stockName} snapshot={aiSnapshot} />
     </div>
   );
 }
