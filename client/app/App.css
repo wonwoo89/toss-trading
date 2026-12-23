@@ -2302,6 +2302,28 @@ body.is-row-resizing {
   border-top: 1px solid var(--border-subtle);
 }
 
+.evidence-collapse-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.evidence-collapse-btn__icon {
+  width: 0.8rem;
+  color: var(--text-secondary);
+  font-size: 0.7rem;
+}
+
+.evidence-collapse-btn:hover .evidence-collapse-btn__icon {
+  color: var(--text-primary);
+}
+
 .evidence-panel__header {
   display: flex;
   align-items: baseline;
