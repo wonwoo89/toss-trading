@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { OpenOrdersPanel } from './OpenOrdersPanel';
 import { PortfolioStats } from './PortfolioStats';
@@ -171,7 +171,19 @@ export function PortfolioSidebar({
   const [listTab, setListTab] = useState<'holdings' | 'recent'>('holdings');
   // 보유 목록 정렬 방식(브라우저에 저장). 번호 뱃지와 Option+숫자 단축키도 이 표시 순서를 따른다.
   const sort = useSyncExternalStore(subscribeHoldingsSort, getHoldingsSort);
-  const sortedHoldings = useMemo(() => sortHoldings(holdings, sort), [holdings, sort]);
+  // 해외(USD)·국내(KRW)로 그룹을 나누고, 정렬은 그룹 안에서 적용한다. 번호 뱃지·단축키도 이 표시 순서를 따른다.
+  const holdingGroups = useMemo(() => {
+    const overseas = holdings.filter((item) => item.currency !== 'KRW');
+    const domestic = holdings.filter((item) => item.currency === 'KRW');
+    return [
+      { key: 'overseas', label: '해외', currency: 'USD', items: sortHoldings(overseas, sort) },
+      { key: 'domestic', label: '국내', currency: 'KRW', items: sortHoldings(domestic, sort) },
+    ].filter((group) => group.items.length > 0);
+  }, [holdings, sort]);
+  const sortedHoldings = useMemo(
+    () => holdingGroups.flatMap((group) => group.items),
+    [holdingGroups]
+  );
 
   // 보유 종목 가치/PL 실시간 flash (UI/UX)
   const prevValuesRef = useRef<Record<string, number>>({});
@@ -296,25 +308,50 @@ export function PortfolioSidebar({
               )}
               {holdings.length === 0 ? (
                 <Typography size={14} as="p" className="hint">
-                  보유한 미국 주식이 없습니다.
+                  보유한 종목이 없습니다.
                 </Typography>
               ) : (
                 <ul className="portfolio-holdings-list__items">
-                  {sortedHoldings.map((item, index) => {
-                    const isActive = item.symbol.toUpperCase() === activeSymbol?.toUpperCase();
-                    // Option+1~9 단축키와 대응하는 번호 뱃지(상위 9개, 데스크톱 전용).
-                    const hotkey = index < 9 ? index + 1 : undefined;
-
+                  {holdingGroups.map((group) => {
+                    const offset = holdingGroups
+                      .slice(0, holdingGroups.indexOf(group))
+                      .reduce((sum, g) => sum + g.items.length, 0);
                     return (
-                      <HoldingRow
-                        key={item.symbol}
-                        item={item}
-                        hotkey={hotkey}
-                        isActive={isActive}
-                        flash={flashes[item.symbol]}
-                        onSelect={goToStock}
-                        onToggleHidden={onToggleHidden}
-                      />
+                      <Fragment key={group.key}>
+                        {/* 해외·국내가 모두 있을 때만 그룹 소제목(종목 수·평가금액 합계)을 보여준다. */}
+                        {holdingGroups.length > 1 && (
+                          <li className="portfolio-holdings-group" role="presentation">
+                            <Typography size={12} className="portfolio-holdings-group__label">
+                              {group.label} · {group.items.length}
+                            </Typography>
+                            <Typography size={12} className="portfolio-holdings-group__total">
+                              {formatMoney(
+                                group.items.reduce((sum, item) => sum + (item.marketValue ?? 0), 0),
+                                group.currency
+                              )}
+                            </Typography>
+                          </li>
+                        )}
+                        {group.items.map((item, i) => {
+                          const index = offset + i;
+                          const isActive =
+                            item.symbol.toUpperCase() === activeSymbol?.toUpperCase();
+                          // Option+1~9 단축키와 대응하는 번호 뱃지(상위 9개, 데스크톱 전용).
+                          const hotkey = index < 9 ? index + 1 : undefined;
+
+                          return (
+                            <HoldingRow
+                              key={item.symbol}
+                              item={item}
+                              hotkey={hotkey}
+                              isActive={isActive}
+                              flash={flashes[item.symbol]}
+                              onSelect={goToStock}
+                              onToggleHidden={onToggleHidden}
+                            />
+                          );
+                        })}
+                      </Fragment>
                     );
                   })}
                 </ul>
