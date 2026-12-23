@@ -1440,6 +1440,20 @@ textarea {
   color: var(--text-secondary);
 }
 
+.portfolio-holdings-list__items > .portfolio-holdings-group {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.5rem 0.25rem 0.25rem;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.portfolio-holdings-group__label {
+  font-weight: 600;
+}
+
 .portfolio-holding-item.is-hidden {
   opacity: 0.6;
 }
