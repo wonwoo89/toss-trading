@@ -947,16 +947,32 @@ export function useSymbolTrading(
   });
   useEffect(() => () => clearTimeout(orderEventTimerRef.current), []);
 
+  // 국내(KRW) 종목은 원화 매수가능금액으로 주문한다(전역 buyingPower 는 USD). 국내 종목을 볼 때만 조회.
+  const isKrwSymbol = liveMarket?.currency === 'KRW';
+  const isKrwSymbolRef = useRef(isKrwSymbol);
+  isKrwSymbolRef.current = isKrwSymbol;
+  const [krwBuyingPower, setKrwBuyingPower] = useState<number | undefined>(undefined);
+
   const refreshBuyingPower = useCallback(
     async (accSeq: string) => {
-      const buyingPowerRes = await api.getBuyingPower(accSeq).catch(() => null);
+      const [buyingPowerRes, krwRes] = await Promise.all([
+        api.getBuyingPower(accSeq).catch(() => null),
+        isKrwSymbolRef.current ? api.getBuyingPower(accSeq, 'KRW').catch(() => null) : null,
+      ]);
       if (buyingPowerRes && setBuyingPower) {
         const bp = toNumber(unwrapResult(buyingPowerRes).cashBuyingPower);
         setBuyingPower(bp);
       }
+      if (krwRes) setKrwBuyingPower(toNumber(unwrapResult(krwRes).cashBuyingPower));
     },
     [setBuyingPower]
   );
+
+  // 종목 통화가 KRW 로 확정되는 시점(시세 응답 도착 후)에 원화 매수가능금액을 한 번 불러온다.
+  useEffect(() => {
+    if (!isKrwSymbol || !contextIsReady || !accountSeq) return;
+    void refreshBuyingPower(accountSeq);
+  }, [isKrwSymbol, contextIsReady, accountSeq, symbol, refreshBuyingPower]);
 
   const cancelOrder = useCallback(
     async (orderId: string) => {
@@ -1206,7 +1222,7 @@ export function useSymbolTrading(
       currentPrice: liveMarket?.price,
       currency: liveMarket?.currency ?? 'USD',
       previousClose,
-      buyingPower: contextBuyingPower,
+      buyingPower: isKrwSymbol ? krwBuyingPower : contextBuyingPower,
       sellableQuantity: effectiveSellableQuantity,
       holdingQuantity: effectiveHolding?.quantity,
       holdingAveragePrice: holdingSummary?.averagePrice,
@@ -1230,6 +1246,8 @@ export function useSymbolTrading(
       liveMarket,
       previousClose,
       contextBuyingPower,
+      isKrwSymbol,
+      krwBuyingPower,
       effectiveSellableQuantity,
       effectiveHolding,
       takeProfitRatePercent,

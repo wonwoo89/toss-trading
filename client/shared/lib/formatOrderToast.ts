@@ -1,4 +1,4 @@
-import { formatUsd } from './formatHoldings';
+import { formatKrw, formatUsd } from './formatHoldings';
 import { ORDER_SIDE_LABEL, ORDER_TYPE_LABEL } from './labels';
 import type { CreateOrderPayload } from '../types';
 
@@ -7,7 +7,7 @@ function formatQuantity(quantity: number) {
   return rounded.toLocaleString('en-US', { maximumFractionDigits: 4 });
 }
 
-export function formatOrderSuccessMessage(payload: CreateOrderPayload) {
+export function formatOrderSuccessMessage(payload: CreateOrderPayload, currency?: string) {
   const sideLabel = ORDER_SIDE_LABEL[payload.side];
   const typeLabel = ORDER_TYPE_LABEL[payload.orderType];
 
@@ -22,7 +22,9 @@ export function formatOrderSuccessMessage(payload: CreateOrderPayload) {
   }
 
   const priceLabel =
-    payload.price !== undefined
+    payload.price !== undefined && currency === 'KRW'
+      ? formatKrw(payload.price)
+      : payload.price !== undefined
       ? `$${payload.price.toLocaleString('en-US', {
           minimumFractionDigits: 2,
           maximumFractionDigits: 4,

@@ -23,7 +23,7 @@ import { BollingerBandFillPrimitive } from '../shared/lib/bollingerBandFillPrimi
 import { ChartDrawingPrimitive, type DrawingStroke } from '../shared/lib/chartDrawingPrimitive';
 import { getChartDrawings, saveChartDrawings } from '../shared/lib/chartDrawingsPreference';
 import { emitLimitPriceSelect } from '../shared/lib/limitPriceBus';
-import { floorToTick } from '../shared/lib/usTick';
+import { floorToTickForCurrency } from '../shared/lib/priceTick';
 import { VolumeProfilePrimitive } from '../shared/lib/volumeProfilePrimitive';
 import type { VolumeProfileMode } from '../shared/lib/volumeProfileVisiblePreference';
 import { buildVolumeProfile } from '../shared/lib/volumeProfile';
@@ -1114,7 +1114,7 @@ export function CandleChart({
       if (session.mode === 'order') {
         const line = openOrderLinesRef.current[session.orderIndex];
         const priceLine = orderPriceLinesRef.current[session.orderIndex];
-        const revised = floorToTick(session.lastPrice);
+        const revised = floorToTickForCurrency(session.lastPrice, currencyRef.current);
         const meaningfulMove =
           !canceled &&
           line &&

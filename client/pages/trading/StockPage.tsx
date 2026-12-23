@@ -28,7 +28,8 @@ import {
 import { useAppContext } from '../../app/providers/AppContext';
 import { useToast } from '../../app/providers/ToastContext';
 import { HOLDINGS_POLL_MS, useTrading, useFocusOnSymbol } from '../../features/trade';
-import { floorToTick } from '../../shared/lib/usTick';
+import { floorToTickForCurrency } from '../../shared/lib/priceTick';
+import { formatPrice } from '../../shared/lib/formatHoldings';
 
 export function StockPage() {
   // 1. 상태(state) or hook
@@ -83,7 +84,7 @@ export function StockPage() {
     newPrice: number
   ) => {
     if (!symbol || !order.orderId || !order.quantity || order.quantity <= 0) return;
-    const price = floorToTick(newPrice);
+    const price = floorToTickForCurrency(newPrice, marketPanelProps.currency);
     if (price === undefined || !Number.isFinite(price) || price <= 0) return;
     try {
       await cancelOrder(order.orderId);
@@ -95,7 +96,7 @@ export function StockPage() {
         price,
         clientOrderId: crypto.randomUUID(),
       });
-      showToast(`지정가를 $${price}(으)로 정정했습니다.`, 'success');
+      showToast(`지정가를 ${formatPrice(price, marketPanelProps.currency)}(으)로 정정했습니다.`, 'success');
     } catch (error) {
       showToast(
         error instanceof Error ? error.message : '주문 정정에 실패했습니다.',
