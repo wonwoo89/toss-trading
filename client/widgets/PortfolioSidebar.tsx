@@ -278,6 +278,26 @@ export function PortfolioSidebar({
             value={listTab}
             onChange={setListTab}
           />
+          {listTab === 'holdings' && holdings.length > 1 && (
+            <div className="portfolio-holdings-sort">
+              <select
+                className="portfolio-holdings-sort__select"
+                aria-label="보유 종목 정렬"
+                value={sort}
+                onChange={(event) => {
+                  setHoldingsSort(event.target.value as HoldingsSort);
+                  // 포커스가 select 에 남으면 Option+숫자 단축키가 입력창 포커스로 간주돼 막힌다.
+                  event.target.blur();
+                }}
+              >
+                {HOLDINGS_SORT_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
         </div>
 
         <div className="panel-body portfolio-holdings-list">
@@ -289,26 +309,6 @@ export function PortfolioSidebar({
             />
           ) : (
             <>
-              {holdings.length > 1 && (
-                <div className="portfolio-holdings-sort">
-                  <select
-                    className="portfolio-holdings-sort__select"
-                    aria-label="보유 종목 정렬"
-                    value={sort}
-                    onChange={(event) => {
-                      setHoldingsSort(event.target.value as HoldingsSort);
-                      // 포커스가 select 에 남으면 Option+숫자 단축키가 입력창 포커스로 간주돼 막힌다.
-                      event.target.blur();
-                    }}
-                  >
-                    {HOLDINGS_SORT_OPTIONS.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
               {refreshNotice}
               {holdings.length === 0 ? (
                 <Typography size={14} as="p" className="hint">
